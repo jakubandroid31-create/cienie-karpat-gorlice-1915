@@ -37,6 +37,27 @@ function drawCone(g, e) {
 }
 function beamPoly(g, e) { const pts = conePts(e, 11); const [ex, ey] = iso(e.x, e.y); g.beginPath(); g.moveTo(ex, ey - 40); pts.forEach(([a, L]) => { const p = iso(e.x + Math.cos(a) * L, e.y + Math.sin(a) * L); g.lineTo(p[0], p[1]); }); g.closePath(); }
 
+/* ---------- pogoda ---------- */
+const WX = { rain: [], leaves: [], t: 0 };
+function drawWeather(g, tsec, pr) {
+  const w = (Game.M && Game.M.weather) || 'clear';
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (w === 'rain') {
+    if (!WX.rain.length) for (let k = 0; k < 140; k++) WX.rain.push({ x: Math.random(), y: Math.random(), s: .6 + Math.random() * .6, len: 10 + Math.random() * 14 });
+    g.fillStyle = 'rgba(40,46,56,.10)'; g.fillRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = 'rgba(190,210,225,.35)'; g.lineWidth = 1 * pr;
+    for (const d of WX.rain) { d.y = (d.y + .018 * d.s) % 1.15; const x = d.x * cv.width + Math.sin(tsec) * 2, y = d.y * (cv.height + 80) - 40; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3 * pr, y + d.len * d.s * pr); g.stroke(); }
+  } else if (w === 'fog') {
+    for (let k = 0; k < 6; k++) { const x = ((k * 511 + tsec * (8 + k * 2)) % (R.W + 700) - 350) * pr, y = (R.H * (.18 + k * .14)) * pr; const gr = g.createRadialGradient(x, y, 0, x, y, 300 * pr); gr.addColorStop(0, 'rgba(205,210,212,.2)'); gr.addColorStop(1, 'rgba(205,210,212,0)'); g.fillStyle = gr; g.fillRect(x - 300 * pr, y - 300 * pr, 600 * pr, 600 * pr); }
+  } else if (w === 'wind') {
+    if (WX.leaves.length < 22 && Math.random() < .5) WX.leaves.push({ x: -20, y: Math.random() * R.H, v: 90 + Math.random() * 60, a: Math.random() * TAU, r: 3 + Math.random() * 3 });
+    g.fillStyle = 'rgba(150,120,50,.55)';
+    WX.leaves.forEach(l => { l.x += l.v * (1 / 60); l.y += Math.sin(tsec * 2 + l.x * .05) * 1.2; l.a += .1; });
+    WX.leaves = WX.leaves.filter(l => l.x < R.W + 30);
+    for (const l of WX.leaves) { g.save(); g.translate(l.x * pr, l.y * pr); g.rotate(l.a); g.fillRect(-l.r * pr, -l.r * .5 * pr, l.r * 2 * pr, l.r * pr); g.restore(); }
+  }
+}
+
 /* ---------- główne renderowanie ---------- */
 function render(now) {
   const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0);
@@ -53,7 +74,7 @@ function render(now) {
   const E = Game.M.evac, ea = iso(E[0], E[1]), eb = iso(E[0] + E[2], E[1]), ec = iso(E[0] + E[2], E[1] + E[3]), ed = iso(E[0], E[1] + E[3]);
   g.beginPath(); g.moveTo(...ea); g.lineTo(...eb); g.lineTo(...ec); g.lineTo(...ed); g.closePath(); g.fillStyle = `rgba(80,150,255,${.12 + .06 * Math.sin(tsec * 3)})`; g.fill(); g.setLineDash([8, 6]); g.lineDashOffset = -tsec * 20; g.strokeStyle = 'rgba(140,200,255,.85)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
   // most – cel
-  for (const o of Game.objs) if (o.kind === 'bridge' && !o.destroyed) { const a = iso(o.x, o.y), b = iso(o.x + o.w, o.y), c = iso(o.x + o.w, o.y + o.h), d = iso(o.x, o.y + o.h); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.closePath(); g.setLineDash([6, 5]); g.strokeStyle = 'rgba(255,220,90,.85)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); }
+  for (const o of Game.objs) if (o && o.kind === 'bridge' && !o.destroyed) { const a = iso(o.x, o.y), b = iso(o.x + o.w, o.y), c = iso(o.x + o.w, o.y + o.h), d = iso(o.x, o.y + o.h); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.closePath(); g.setLineDash([6, 5]); g.strokeStyle = 'rgba(255,220,90,.85)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); }
   // widoczny zakres
   const [w0x, w0y] = s2w(0, 0), [w1x, w1y] = s2w(R.W, 0), [w2x, w2y] = s2w(0, R.H), [w3x, w3y] = s2w(R.W, R.H);
   const minX = Math.floor(Math.min(w0x, w1x, w2x, w3x)) - 2, maxX = Math.ceil(Math.max(w0x, w1x, w2x, w3x)) + 2, minY = Math.floor(Math.min(w0y, w1y, w2y, w3y)) - 2, maxY = Math.ceil(Math.max(w0y, w1y, w2y, w3y)) + 4;
@@ -72,7 +93,7 @@ function render(now) {
   // lista do sortowania
   const L = [];
   for (let y = Math.max(0, minY); y < Math.min(N, maxY); y++) for (let x = Math.max(0, minX); x < Math.min(N, maxX); x++) { const o = m.o[y * N + x]; if (o) L.push({ d: x + y + 1 + (o === OT.BUSH ? .05 : o === OT.TOWER ? -.05 : 0), x, y, o }); }
-  for (const o of Game.objs) L.push({ d: o.x + o.w - 1 + o.y + o.h - 1 + 1, obj: o });
+  for (const o of Game.objs) if (o) L.push({ d: o.x + o.w - 1 + o.y + o.h - 1 + 1, obj: o });
   for (const e of Game.enemies) if (inView(e.x, e.y)) L.push({ d: e.x + e.y + (e.dead ? -.3 : 0), en: e });
   for (const u of Game.units) L.push({ d: u.x + u.y + .01, un: u });
   for (const f of Game.freed) if (!f.done) L.push({ d: f.x + f.y, fr: f });
@@ -109,7 +130,7 @@ function render(now) {
     o.globalCompositeOperation = 'destination-out';
     const hole = (x, y, r, a, h = 0) => { const [sx, sy] = w2s(x, y, h); const rr = r * z * pr; const gr = o.createRadialGradient(sx * pr, sy * pr, 0, sx * pr, sy * pr, rr); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = gr; o.beginPath(); o.arc(sx * pr, sy * pr, rr, 0, TAU); o.fill(); };
     for (const u of Game.units) if (!u.dead) hole(u.x, u.y, 110, .55, 10);
-    for (const ob of Game.objs) if (ob.destroyed && ob.kind !== 'bridge') hole(ob.x + ob.w / 2, ob.y + ob.h / 2, 200, .8);
+    for (const ob of Game.objs) if (ob && ob.destroyed && ob.kind !== 'bridge') hole(ob.x + ob.w / 2, ob.y + ob.h / 2, 200, .8);
     for (const f of Game.fx) if (f.k === 'flash') hole(f.x, f.y, 300, 1 - f.t / f.life);
     for (const e of Game.enemies) if (!e.dead && e.t !== 'sl' && tod !== 'dawn' && tod !== 'dusk') hole(e.x, e.y, 60, .35, 20);
     o.setTransform(pr * z, 0, 0, pr * z, pr * (vcx - cam.x * z), pr * (vcy - cam.y * z));
@@ -119,6 +140,8 @@ function render(now) {
   if (tod === 'dawn') { const gr = g.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, 'rgba(255,150,90,.16)'); gr.addColorStop(1, 'rgba(90,110,170,.1)'); g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height); }
   if (tod === 'dusk') { const gr = g.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, 'rgba(255,110,60,.18)'); gr.addColorStop(1, 'rgba(90,40,100,.14)'); g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height); }
   if (tod === 'fog') { for (let k = 0; k < 7; k++) { const x = ((k * 397 + tsec * (12 + k * 3)) % (R.W + 600) - 300) * pr, y = (R.H * (.1 + k * .13)) * pr; const gr = g.createRadialGradient(x, y, 0, x, y, 340 * pr); gr.addColorStop(0, 'rgba(200,206,210,.22)'); gr.addColorStop(1, 'rgba(200,206,210,0)'); g.fillStyle = gr; g.fillRect(x - 340 * pr, y - 340 * pr, 680 * pr, 680 * pr); } }
+  // pogoda (M.weather) – nakładka niezależna od pory dnia
+  drawWeather(g, tsec, pr);
   // reflektory – poświata
   worldT();
   g.globalCompositeOperation = 'lighter';
@@ -133,6 +156,7 @@ function render(now) {
     if (e.id && !e.dead) { g.fillStyle = '#ffd040'; g.font = 'bold 11px Georgia'; g.textAlign = 'center'; g.fillText('◆ CEL', cx, top - 18); }
   }
   for (const o of Game.objs) {
+    if (!o) continue;
     const done = o.destroyed || o.collected || o.freed; if (done) continue; const [cx, cy] = iso(o.x + o.w / 2, o.y + o.h / 2), b = Math.sin(tsec * 3) * 4;
     g.fillStyle = '#ffd040'; g.beginPath(); g.moveTo(cx - 7, cy - 70 + b); g.lineTo(cx + 7, cy - 70 + b); g.lineTo(cx, cy - 60 + b); g.closePath(); g.fill();
     g.font = 'bold 11px Georgia'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; g.strokeText(o.label, cx, cy - 76 + b); g.fillText(o.label, cx, cy - 76 + b);
@@ -158,7 +182,7 @@ function drawMini(force) {
   const g = cnv.getContext('2d'), k = cnv.width / (N * 64), P = (x, y) => [cnv.width / 2 + (x - y) * 32 * k, (x + y) * 16 * k];
   g.drawImage(R.mini, 0, 0);
   const E = Game.M.evac; g.strokeStyle = '#7ab8ff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(...P(E[0], E[1])); g.lineTo(...P(E[0] + E[2], E[1])); g.lineTo(...P(E[0] + E[2], E[1] + E[3])); g.lineTo(...P(E[0], E[1] + E[3])); g.closePath(); g.stroke();
-  for (const o of Game.objs) { const d = o.destroyed || o.collected || o.freed; const [x, y] = P(o.x + o.w / 2, o.y + o.h / 2); g.fillStyle = d ? '#555' : ((now / 300 | 0) % 2 ? '#ffd040' : '#a08020'); g.fillRect(x - 3, y - 3, 6, 6); }
+  for (const o of Game.objs) { if (!o) continue; const d = o.destroyed || o.collected || o.freed; const [x, y] = P(o.x + o.w / 2, o.y + o.h / 2); g.fillStyle = d ? '#555' : ((now / 300 | 0) % 2 ? '#ffd040' : '#a08020'); g.fillRect(x - 3, y - 3, 6, 6); }
   for (const e of Game.enemies) { if (e.dead) continue; const [x, y] = P(e.x, e.y); g.fillStyle = e.state === 'alert' ? '#ff3020' : e.t === 'sl' ? '#fff8a0' : '#d06050'; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
   for (const u of Game.units) { if (u.dead) continue; const [x, y] = P(u.x, u.y); g.fillStyle = Game.sel.includes(u.hero) ? '#e9ff90' : '#60e060'; g.beginPath(); g.arc(x, y, 2.6, 0, TAU); g.fill(); }
   const cs = [s2w(0, R.top), s2w(R.W, R.top), s2w(R.W, R.H - R.bot), s2w(0, R.H - R.bot)].map(([x, y]) => P(x, y));

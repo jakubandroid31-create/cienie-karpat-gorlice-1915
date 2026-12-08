@@ -137,11 +137,12 @@ const UI = {
   exitGame() { Game.state = 'menu'; Game.over = true; $('#topbar').style.display = 'none'; $('#hud').style.display = 'none'; $('#hint').style.display = 'none'; $('#rotTip').style.display = 'none'; Snd.setMode('menu'); WakeLock.off(); R.top = R.bot = 0; this.open('title'); },
   buildHUD() {
     const P = $('#ports'); P.innerHTML = '<i class="rivet" style="left:2px;top:2px"></i><i class="rivet" style="right:2px;bottom:2px"></i>';
-    HEROES.forEach((h, i) => {
+    Game.units.forEach((u, i) => {
+      const h = HEROES[u.hero];
       const d = document.createElement('div'); d.className = 'port'; d.innerHTML = `<canvas width="86" height="100"></canvas><span class="k">${i + 1}</span><span class="st"></span><div class="hp"><div></div></div><div class="nm">${h.short}</div>`;
-      drawPortrait(d.querySelector('canvas'), i);
-      d.onclick = ev => { selectHero(i, ev.shiftKey || ev.ctrlKey); };
-      d.ondblclick = () => { const u = Game.units[i]; centerCam(u.x, u.y); };
+      drawPortrait(d.querySelector('canvas'), u.hero);
+      d.onclick = ev => { selectHero(u.hero, ev.shiftKey || ev.ctrlKey); };
+      d.ondblclick = () => { centerCam(u.x, u.y); };
       P.appendChild(d);
     });
     this.lastActsKey = null; this.refreshHUD(true);
@@ -149,18 +150,18 @@ const UI = {
   },
   refreshHUD(force) {
     if (Game.state !== 'play') return;
-    $$('#ports .port').forEach((d, i) => { const u = Game.units[i]; d.classList.toggle('sel', Game.sel.includes(i)); d.querySelector('.hp div').style.width = u.hp + '%'; d.querySelector('.st').textContent = u.dead ? '✝' : u.carry ? '🧍' : u.posture === 'crawl' ? '🐍' : ''; d.style.opacity = u.dead ? .45 : 1; });
+    $$('#ports .port').forEach((d, i) => { const u = Game.units[i]; if (!u) return; d.classList.toggle('sel', Game.sel.includes(u.hero)); d.querySelector('.hp div').style.width = u.hp + '%'; d.querySelector('.st').textContent = u.dead ? '✝' : u.carry ? '🧍' : u.posture === 'crawl' ? '🐍' : ''; d.style.opacity = u.dead ? .45 : 1; });
     // akcje
     const u = primary(); const acts = u ? HEROES[u.hero].acts : [];
-    const cnt = a => !u ? '' : a === 'bomb' || a === 'remote' ? u.bombs : a === 'smoke' ? u.smoke : a === 'snipe' ? u.ammo : a === 'heal' ? u.meds : a === 'pistol' ? u.pistol : a === 'detonate' ? Game.bombs.filter(b => b.remote).length : '';
-    const key = (u ? u.hero : -1) + '|' + Game.sel.join(',') + '|' + acts.map(a => cnt(a) + (Game.mode && Game.mode.act === a ? '*' : '') + (a === 'crawl' && u.posture === 'crawl' ? 'c' : '') + (a === 'binoc' && Game.showCones ? 'b' : '') + (a === 'carry' && u.carry ? 'k' : '')).join(',');
+    const cnt = a => !u ? '' : a === 'bomb' || a === 'remote' ? u.bombs : a === 'smoke' ? u.smoke : a === 'snipe' ? u.ammo : a === 'heal' ? u.meds : a === 'pistol' ? u.pistol : a === 'bind' ? u.ropes : a === 'detonate' ? Game.bombs.filter(b => b.remote).length : '';
+    const key = (u ? u.hero : -1) + '|' + Game.sel.join(',') + '|' + acts.map(a => cnt(a) + (Game.mode && Game.mode.act === a ? '*' : '') + (a === 'crawl' && u.posture === 'crawl' ? 'c' : '') + (a === 'binoc' && Game.showCones ? 'b' : '') + (a === 'disguise' && u.disguised ? 'd' : '') + (a === 'carry' && u.carry ? 'k' : '')).join(',');
     if (key !== this.lastActsKey || force) {
       this.lastActsKey = key; const A = $('#acts'); A.innerHTML = '<i class="rivet" style="left:2px;top:2px"></i><i class="rivet" style="right:2px;top:2px"></i>';
-      if (Game.sel.length > 1) { const b = mkAct('crawl', '🐍', 'Czołganie', 'C', '', Game.sel.some(i => Game.units[i].posture === 'crawl')); A.appendChild(b); }
+      if (Game.sel.length > 1) { const b = mkAct('crawl', '🐍', 'Czołganie', 'C', '', Game.sel.some(i => { const uu = heroUnit(i); return uu && uu.posture === 'crawl'; })); A.appendChild(b); }
       acts.forEach(a => {
         if (Game.sel.length > 1 && a === 'crawl') return;
-        const c = cnt(a); const on = (Game.mode && Game.mode.act === a) || (a === 'crawl' && u.posture === 'crawl') || (a === 'binoc' && Game.showCones) || (a === 'carry' && !!u.carry);
-        const b = mkAct(a, ACTS[a].ic, a === 'carry' && u.carry ? 'Odłóż ciało' : ACTS[a].l, ACTS[a].k, c, on); if (c === 0 && a !== 'detonate') b.disabled = true; if (a === 'detonate' && !c) b.disabled = true; A.appendChild(b);
+        const c = cnt(a); const on = (Game.mode && Game.mode.act === a) || (a === 'crawl' && u.posture === 'crawl') || (a === 'binoc' && Game.showCones) || (a === 'disguise' && u.disguised) || (a === 'carry' && !!u.carry);
+        const b = mkAct(a, ACTS[a].ic, a === 'carry' && u.carry ? 'Odłóż ciało' : a === 'disguise' ? (u.disguised ? 'Zdejmij przebranie' : 'Przebranie') : ACTS[a].l, ACTS[a].k, c, on); if (c === 0 && !['detonate', 'disguise', 'talk', 'sniff', 'bark', 'dogbite', 'push'].includes(a)) b.disabled = true; if (a === 'detonate' && !c) b.disabled = true; A.appendChild(b);
       });
       const all = mkAct('all', '👥', 'Wszyscy', 'Tab', '', false); A.appendChild(all);
       if (isTouchDev()) { A.appendChild(mkAct('stop', '✋', 'Stop', '', '', false)); }
@@ -198,19 +199,22 @@ function download(blob, name) { try { const a = document.createElement('a'); a.h
 function typeText(el, text) { clearInterval(typeText.iv); el.textContent = ''; let i = 0; typeText.iv = setInterval(() => { i += 2; el.textContent = text.slice(0, i); if (i % 6 === 0) Snd.sfx('type'); if (i >= text.length) clearInterval(typeText.iv); }, 16); el.onclick = () => { clearInterval(typeText.iv); el.textContent = text; }; }
 
 /* ---------- sterowanie oddziałem ---------- */
-function primary() { for (const i of Game.sel) if (!Game.units[i].dead) return Game.units[i]; return null; }
-function selectHero(i, add) { const u = Game.units[i]; if (u.dead) return; if (add) { Game.sel = Game.sel.includes(i) ? Game.sel.filter(x => x !== i) : [...Game.sel, i]; } else Game.sel = [i]; Game.mode = null; Snd.sfx('click'); UI.refreshHUD(true); }
+function primary() { for (const i of Game.sel) { const u = heroUnit(i); if (u && !u.dead) return u; } return null; }
+function selectHero(i, add) { const u = heroUnit(i); if (!u || u.dead) return; if (add) { Game.sel = Game.sel.includes(i) ? Game.sel.filter(x => x !== i) : [...Game.sel, i]; } else Game.sel = [i]; Game.mode = null; Snd.sfx('click'); UI.refreshHUD(true); }
 function actPress(a) {
   if (Game.state !== 'play' || Game.over) return; Snd.init();
   if (a === 'all') { Game.sel = Game.units.filter(u => !u.dead).map(u => u.hero); Game.mode = null; UI.refreshHUD(true); return; }
-  if (a === 'stop') { Game.sel.forEach(i => { const u = Game.units[i]; u.path = []; u.task = null; }); Game.mode = null; return; }
-  if (a === 'binoc') { const k = Game.units[0]; if (k.dead) { UI.toast('Lornetka przepadła razem z Zawiszą.', 'bad'); return; } Game.showCones = !Game.showCones; Snd.sfx('click'); UI.toast(Game.showCones ? 'Lornetka: stożki wzroku widoczne.' : 'Lornetka schowana.'); UI.refreshHUD(true); return; }
+  if (a === 'stop') { Game.sel.forEach(i => { const u = heroUnit(i); if (u) { u.path = []; u.task = null; } }); Game.mode = null; return; }
+  if (a === 'binoc') { const k = heroUnit(0); if (!k || k.dead) { UI.toast('Lornetka przepadła razem z Zawiszą.', 'bad'); return; } Game.showCones = !Game.showCones; Snd.sfx('click'); UI.toast(Game.showCones ? 'Lornetka: stożki wzroku widoczne.' : 'Lornetka schowana.'); UI.refreshHUD(true); return; }
   if (a === 'detonate') { detonate(); return; }
-  if (a === 'crawl') { const us = Game.sel.map(i => Game.units[i]).filter(u => !u.dead && !u.carry); if (!us.length) return; const to = us.some(u => u.posture === 'stand') ? 'crawl' : 'stand'; us.forEach(u => { u.posture = to; u.run = false; }); Snd.sfx('step'); UI.refreshHUD(true); return; }
-  let u = Game.sel.map(i => Game.units[i]).find(x => !x.dead && HEROES[x.hero].acts.includes(a));
+  if (a === 'crawl') { const us = Game.sel.map(i => heroUnit(i)).filter(u => u && !u.dead && !u.carry && !HEROES[u.hero].animal); if (!us.length) return; const to = us.some(u => u.posture === 'stand') ? 'crawl' : 'stand'; us.forEach(u => { u.posture = to; u.run = false; }); Snd.sfx('step'); UI.refreshHUD(true); return; }
+  let u = Game.sel.map(i => heroUnit(i)).find(x => x && !x.dead && HEROES[x.hero].acts.includes(a));
   if (!u) { const owner = Game.units.find(x => !x.dead && HEROES[x.hero].acts.includes(a)); if (!owner) return; Game.sel = [owner.hero]; u = owner; }
   if (a === 'carry' && u.carry) { const b = u.carry; b.carried = false; u.carry = null; b.x = u.x + Math.cos(u.dir) * .4; b.y = u.y + Math.sin(u.dir) * .4; b.hidden = Game.map.O(b.x | 0, b.y | 0) === OT.BUSH; UI.toast(b.hidden ? 'Ciało ukryte w krzakach.' : 'Ciało odłożone.'); UI.refreshHUD(true); return; }
-  const need = { bomb: u.bombs, remote: u.bombs, smoke: u.smoke, snipe: u.ammo, heal: u.meds, pistol: u.pistol }[a];
+  if (a === 'disguise') { u.disguised = !u.disguised; Snd.sfx('click'); UI.toast(u.disguised ? 'Wanda zakłada przebranie chłopki.' : 'Wanda zdejmuje przebranie.'); UI.refreshHUD(true); return; }
+  if (a === 'sniff') { Game.sniff = { t: 10, pT: 0 }; Snd.sfx('sus'); UI.toast('Wilk węszy – wrogowie i miny w promieniu 9 pól widoczne przez 10 s.', 'good'); UI.refreshHUD(true); return; }
+  if (a === 'bark') { Snd.sfx('whistle'); noise(u.x, u.y, 7, true); UI.toast('Wilk szczeka! To na pewno zwróci uwagę...', 'bad'); return; }
+  const need = { bomb: u.bombs, remote: u.bombs, smoke: u.smoke, snipe: u.ammo, heal: u.meds, pistol: u.pistol, bind: u.ropes }[a];
   if (need !== undefined && need <= 0) { UI.toast('Brak zapasów!', 'bad'); return; }
   Game.mode = Game.mode && Game.mode.act === a ? null : { act: a, hero: u.hero }; Snd.sfx('click'); UI.refreshHUD(true);
 }
@@ -220,14 +224,30 @@ function clickAt(sx, sy, run, add) {
   if (Game.state !== 'play' || Game.paused || Game.over) return;
   const [wx, wy] = s2w(sx, sy), m = Game.map;
   if (Game.mode) {
-    const { act, hero } = Game.mode, u = Game.units[hero], A = ACTS[act]; if (u.dead) { Game.mode = null; return; }
+    const { act, hero } = Game.mode, u = heroUnit(hero), A = ACTS[act]; if (!u || u.dead) { Game.mode = null; return; }
     let tgt = null;
-    if (A.tgt === 'enemy') { tgt = pickEnemy(sx, sy, e => !e.dead && (act !== 'knife' || e.t !== 'sl')); if (!tgt) { UI.toast('Wskaż żywego wroga.', 'bad'); return; } if (act === 'snipe' && !los(u.x, u.y, tgt.x, tgt.y) && dist(u.x, u.y, tgt.x, tgt.y) < 10) UI.toast('Brak czystego strzału – Jastrząb zmieni pozycję.'); }
+    if (A.tgt === 'enemy') {
+      let filt = e => !e.dead && (act !== 'knife' || e.t !== 'sl');
+      if (act === 'bind') filt = e => !e.dead && e.stunned;
+      tgt = pickEnemy(sx, sy, filt);
+      if (!tgt) { UI.toast(act === 'bind' ? 'Wskaż ogłuszonego wroga.' : 'Wskaż żywego wroga.', 'bad'); return; }
+      if (act === 'snipe' && !los(u.x, u.y, tgt.x, tgt.y) && dist(u.x, u.y, tgt.x, tgt.y) < 10) UI.toast('Brak czystego strzału – Jastrząb zmieni pozycję.');
+    }
     if (A.tgt === 'point') tgt = { x: wx, y: wy };
-    if (A.tgt === 'body') { tgt = pickEnemy(sx, sy, e => e.dead && !e.carried && !e.burned && e.t !== 'sl'); if (!tgt) { UI.toast('Wskaż ciało wroga.', 'bad'); return; } }
+    if (A.tgt === 'body') { tgt = pickEnemy(sx, sy, e => e.dead && !e.bound && !e.carried && !e.burned && e.t !== 'sl'); if (!tgt) { UI.toast('Wskaż ciało wroga.', 'bad'); return; } }
     if (A.tgt === 'wire') { let best = null, bd = 1.6; for (let j = (wy | 0) - 1; j <= (wy | 0) + 1; j++) for (let i = (wx | 0) - 1; i <= (wx | 0) + 1; i++) if (m.in(i, j) && m.O(i, j) === OT.WIRE) { const d = dist(i + .5, j + .5, wx, wy); if (d < bd) { bd = d; best = [i, j]; } } if (!best) { UI.toast('Wskaż drut kolczasty.', 'bad'); return; } tgt = best; }
-    if (A.tgt === 'mine') { let best = null, bd = 1.5; for (const k of m.mines) { const i = k % N, j = (k / N) | 0, d = dist(i + .5, j + .5, wx, wy); if (d < bd && dist(i + .5, j + .5, Game.units[1].x, Game.units[1].y) < 4.5) { bd = d; best = [i, j]; } } if (!best) { UI.toast('Wskaż widoczną minę.', 'bad'); return; } tgt = best; }
+    if (A.tgt === 'mine') {
+      let best = null, bd = 1.5; const sapU = heroUnit(1), dogU = heroUnit(5), sniffing = Game.sniff && Game.sniff.t > 0;
+      for (const k of m.mines) {
+        const i = k % N, j = (k / N) | 0, d = dist(i + .5, j + .5, wx, wy);
+        const nearSap = sapU && !sapU.dead && dist(i + .5, j + .5, sapU.x, sapU.y) < 4.5;
+        const nearSniff = sniffing && dogU && !dogU.dead && dist(i + .5, j + .5, dogU.x, dogU.y) < 9;
+        if (d < bd && (nearSap || nearSniff)) { bd = d; best = [i, j]; }
+      }
+      if (!best) { UI.toast('Wskaż widoczną minę.', 'bad'); return; } tgt = best;
+    }
     if (A.tgt === 'ally') { tgt = pickUnit(sx, sy); if (!tgt) { UI.toast('Wskaż towarzysza.', 'bad'); return; } }
+    if (A.tgt === 'docs') { const o = Game.objs.find(o => o.kind === 'docs' && !o.collected && dist(wx, wy, o.x + .5, o.y + .5) < 2); if (!o) { UI.toast('Wskaż dokumenty.', 'bad'); return; } tgt = { x: o.x + .5, y: o.y + .5, obj: o }; }
     issueTask(u, act, tgt); if (!add) Game.mode = null; UI.refreshHUD(true); return;
   }
   const pu = pickUnit(sx, sy); if (pu) { const now = performance.now(); if (UI.lastSel === pu.hero && now - UI.lastSelT < 350) centerCam(pu.x, pu.y); UI.lastSel = pu.hero; UI.lastSelT = now; selectHero(pu.hero, add); return; }
@@ -286,7 +306,7 @@ function endPtr(e, cancel) {
     if (Input.box) { const b = Input.box; Input.box = null; const sel = Game.units.filter(u => { if (u.dead) return false; const [sx, sy] = w2s(u.x, u.y); return sx >= b.x0 && sx <= b.x1 && sy >= b.y0 - 20 && sy <= b.y1 + 10; }).map(u => u.hero); if (sel.length) { Game.sel = e.shiftKey ? [...new Set([...Game.sel, ...sel])] : sel; Game.mode = null; Snd.sfx('click'); UI.refreshHUD(true); } return; }
     const now = performance.now(); const dbl = now - Input.lastTap < 320 && Math.hypot(p.x - Input.lastTapX, p.y - Input.lastTapY) < 10; Input.lastTap = now; Input.lastTapX = p.x; Input.lastTapY = p.y;
     clickAt(p.x, p.y, dbl || e.shiftKey && false, e.shiftKey || e.ctrlKey);
-  } else if (p.btn === 2 && !p.moved) { if (Game.mode) { Game.mode = null; UI.refreshHUD(true); } else { Game.sel.forEach(i => { const u = Game.units[i]; u.task = null; }); } }
+  } else if (p.btn === 2 && !p.moved) { if (Game.mode) { Game.mode = null; UI.refreshHUD(true); } else { Game.sel.forEach(i => { const u = heroUnit(i); if (u) u.task = null; }); } }
 }
 cv.addEventListener('pointerup', e => endPtr(e)); cv.addEventListener('pointercancel', e => endPtr(e, true));
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { Input.mx = undefined; } });
@@ -301,7 +321,7 @@ window.addEventListener('keydown', e => {
   if (k === 'Escape') { if (Game.mode) { Game.mode = null; UI.refreshHUD(true); } else if (UI.cur === 'pause') UI.pause(false); else if (UI.cur && UI.cur !== 'end') UI.back(); else if (!Game.over) UI.pause(true); return; }
   if (UI.cur) return;
   if (k === 'Tab') { e.preventDefault(); actPress('all'); return; }
-  if (['1', '2', '3'].includes(k)) { selectHero(+k - 1, e.shiftKey || e.ctrlKey); return; }
+  if (['1', '2', '3', '4', '5', '6'].includes(k)) { const u = Game.units[+k - 1]; if (u) selectHero(u.hero, e.shiftKey || e.ctrlKey); return; }
   if (kl === 'p' || k === 'Pause') { Game.paused = !Game.paused; return; }
   if (k === ' ') { e.preventDefault(); const u = primary(); if (u) centerCam(u.x, u.y); return; }
   if (k === '+' || k === '=') { zoomAt(R.W / 2, R.H / 2, clamp(Game.cam.tz * 1.15, .5, 2.6)); return; }
@@ -339,8 +359,8 @@ const Prolog = {
 
 const CONTROLS = `<h3>Mysz i klawiatura</h3>
 <p><b>LPM</b> na żołnierzu – zaznacz (z <kbd>Shift</kbd> – dodaj). <b>Ramka LPM</b> – zaznacz grupę. <b>LPM</b> na terenie – idź, <b>dwuklik</b> – biegnij. <b>LPM</b> na wrogu – pokaż jego stożek wzroku. <b>PPM</b> – anuluj akcję. <b>PPM/środkowy + przeciąganie</b> – przesuń kamerę. <b>Kółko</b> – przybliżenie. <b>Strzałki</b> lub krawędź ekranu – kamera.</p>
-<p><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> wybór żołnierza · <kbd>Tab</kbd> wszyscy · <kbd>C</kbd> czołganie · <kbd>Spacja</kbd> kamera na wybranego · <kbd>P</kbd> pauza · <kbd>Esc</kbd> menu · <kbd>F5</kbd> szybki zapis · <kbd>F9</kbd> szybkie wczytanie · <kbd>+</kbd>/<kbd>-</kbd> zoom</p>
-<p><b>Zawisza:</b> <kbd>Q</kbd> nóż · <kbd>E</kbd> wabik · <kbd>N</kbd> nieś/odłóż ciało · <kbd>V</kbd> lornetka · <kbd>F</kbd> pistolet<br><b>Saper:</b> <kbd>B</kbd> ładunek czasowy · <kbd>R</kbd> ładunek zdalny · <kbd>X</kbd> detonuj · <kbd>K</kbd> nożyce · <kbd>G</kbd> dym · <kbd>M</kbd> rozbrój minę<br><b>Jastrząb:</b> <kbd>Z</kbd> strzał wyborowy · <kbd>H</kbd> apteczka</p>
+<p><kbd>1</kbd>–<kbd>6</kbd> wybór żołnierza (wg kolejności portretów) · <kbd>Tab</kbd> wszyscy · <kbd>C</kbd> czołganie · <kbd>Spacja</kbd> kamera na wybranego · <kbd>P</kbd> pauza · <kbd>Esc</kbd> menu · <kbd>F5</kbd> szybki zapis · <kbd>F9</kbd> szybkie wczytanie · <kbd>+</kbd>/<kbd>-</kbd> zoom</p>
+<p><b>Zawisza:</b> <kbd>Q</kbd> nóż · <kbd>E</kbd> wabik · <kbd>N</kbd> nieś/odłóż ciało · <kbd>V</kbd> lornetka · <kbd>F</kbd> pistolet<br><b>Saper:</b> <kbd>B</kbd> ładunek czasowy · <kbd>R</kbd> ładunek zdalny · <kbd>X</kbd> detonuj · <kbd>K</kbd> nożyce · <kbd>G</kbd> dym · <kbd>M</kbd> rozbrój minę<br><b>Jastrząb:</b> <kbd>Z</kbd> strzał wyborowy · <kbd>H</kbd> apteczka<br><b>Niedźwiedź:</b> <kbd>Y</kbd> ogłuszenie ciupagą · <kbd>U</kbd> wiązanie · <kbd>J</kbd> przesuń skrzynię/beczkę<br><b>Sarna:</b> <kbd>T</kbd> przebranie · <kbd>L</kbd> zagadanie<br><b>Wilk:</b> <kbd>I</kbd> węszenie · <kbd>O</kbd> szczekanie · <kbd>P</kbd> atak · <kbd>A</kbd> aport</p>
 <h3>Ekran dotykowy (Android / iOS)</h3>
 <p><b>Stuknięcie</b> – zaznacz / idź / wskaż cel. <b>Dwa szybkie stuknięcia</b> – bieg. <b>Przeciągnięcie jednym palcem</b> – przesuwanie mapy. <b>Dwa palce</b> – przybliżanie i przesuwanie. <b>Przytrzymanie</b> – anuluj akcję; przytrzymanie żołnierza dodaje go do grupy, a przytrzymanie terenu przełącza czołganie. Przyciski akcji są w dolnym panelu. Gra dopasowuje układ do orientacji pionowej i poziomej.</p>
 <h3>Zasady skradania</h3>

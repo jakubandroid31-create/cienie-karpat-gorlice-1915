@@ -45,6 +45,72 @@ function drawObj(g, x, y, o) {
     case OT.ROCK: { const r = rng(x * 11 + y * 29); g.fillStyle = '#7d786a'; g.beginPath(); g.moveTo(cx - 18, cy + 2); g.lineTo(cx - 12, cy - 12 - r() * 8); g.lineTo(cx + 2, cy - 18 - r() * 8); g.lineTo(cx + 16, cy - 8); g.lineTo(cx + 18, cy + 3); g.closePath(); g.fill(); g.fillStyle = '#5e5a4f'; g.beginPath(); g.moveTo(cx + 2, cy - 18); g.lineTo(cx + 16, cy - 8); g.lineTo(cx + 18, cy + 3); g.lineTo(cx + 2, cy + 4); g.closePath(); g.fill(); break; }
     case OT.TENT: { const a = iso(x + .1, y + .5), b = iso(x + .9, y + .5), l = iso(x + .1, y + .95), r2 = iso(x + .9, y + .95), l2 = iso(x + .1, y + .05), r3 = iso(x + .9, y + .05); quad(g, [[a[0], a[1] - 24], [b[0], b[1] - 24], r2, l], '#a49a74'); quad(g, [[a[0], a[1] - 24], [b[0], b[1] - 24], r3, l2], '#8a8060'); quad(g, [[b[0], b[1] - 24], r2, r3], '#776e52'); g.fillStyle = '#2a2418'; g.beginPath(); g.moveTo(b[0], b[1] - 16); g.lineTo(b[0] - 4, b[1] + 2); g.lineTo(b[0] + 5, b[1] + 2); g.fill(); break; }
     case OT.LOGS: { for (let k = 0; k < 3; k++) for (let j = 0; j < 3 - k; j++) { const px = cx - 10 + j * 9 + k * 4.5, py = cy - 4 - k * 8; g.fillStyle = '#7a5530'; g.beginPath(); g.ellipse(px, py, 5, 5, 0, 0, TAU); g.fill(); g.fillStyle = '#c9a26a'; g.beginPath(); g.ellipse(px, py, 3.2, 3.2, 0, 0, TAU); g.fill(); } break; }
+    case OT.CHURCH: {
+      const sameL = m.in(x, y + 1) && m.O(x, y + 1) === o, sameR = m.in(x + 1, y) && m.O(x + 1, y) === o;
+      const tower = sameL && sameR; // kafel ze ścianami po obu stronach (środek ściany) = wieża/dzwonnica
+      const H = 38; const p = box(g, x, y, 1, 1, H, '#7a5f3c', '#5f482c', '#4a3822', 0, sameL, sameR);
+      if (!sameL) faceLines(g, p.e, p.c, H, 6, 'rgba(30,20,10,.4)'); if (!sameR) faceLines(g, p.c, p.b, H, 6, 'rgba(30,20,10,.4)');
+      quad(g, [[p.a[0], p.a[1] - H], [p.b[0], p.b[1] - H], [p.c[0], p.c[1] - H], [p.e[0], p.e[1] - H]], '#8a6a46');
+      if (tower) { const stx = p.a[0] + (p.c[0] - p.a[0]) / 2, sty = p.a[1] - H + (p.c[1] - p.a[1]) / 2 - 4; g.fillStyle = '#5a4430'; g.beginPath(); g.moveTo(stx - 9, sty); g.lineTo(stx, sty - 34); g.lineTo(stx + 9, sty); g.closePath(); g.fill(); g.strokeStyle = '#2a2015'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(stx, sty - 34); g.lineTo(stx, sty - 42); g.moveTo(stx - 5, sty - 38); g.lineTo(stx + 5, sty - 38); g.stroke(); }
+      break;
+    }
+    case OT.CLIFF: {
+      const r = rng(x * 17 + y * 31), H = 40 + r() * 20;
+      g.fillStyle = '#817c6e'; g.beginPath(); g.moveTo(cx - 24, cy + 6); g.lineTo(cx - 16, cy - H * .5); g.lineTo(cx - 2, cy - H); g.lineTo(cx + 14, cy - H * .7); g.lineTo(cx + 24, cy - 4); g.lineTo(cx + 20, cy + 8); g.lineTo(cx - 20, cy + 8); g.closePath(); g.fill();
+      g.fillStyle = '#5f5b50'; for (let k = 0; k < 4; k++) { g.beginPath(); const sx = cx - 16 + k * 10 + (r() - .5) * 4; g.moveTo(sx, cy - 2); g.lineTo(sx + 4, cy - H * (.3 + r() * .5)); g.lineTo(sx + 8, cy - 2); g.closePath(); g.fill(); }
+      g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 2, cy - H); g.lineTo(cx - 16, cy - H * .5); g.stroke();
+      break;
+    }
+    case OT.DERRICK: {
+      const H = 58; g.strokeStyle = '#4a3a24'; g.lineWidth = 2.6; [[-12, 0], [12, 0]].forEach(([dx]) => { g.beginPath(); g.moveTo(cx + dx, cy + 2); g.lineTo(cx, cy - H); g.stroke(); });
+      g.lineWidth = 1.2; for (let k = 1; k < 5; k++) { const yy = cy + 2 - k * (H / 5); const sw = 12 * (1 - k / 5.5); g.beginPath(); g.moveTo(cx - sw, yy); g.lineTo(cx + sw, yy); g.stroke(); g.beginPath(); g.moveTo(cx - sw, yy); g.lineTo(cx + sw, yy - H / 5); g.moveTo(cx + sw, yy); g.lineTo(cx - sw, yy - H / 5); g.stroke(); }
+      box(g, x + .3, y + .3, .4, .4, 8, '#5a4428', '#43331d', '#362a17');
+      g.fillStyle = '#2a2016'; g.beginPath(); g.ellipse(cx + 16, cy + 4, 9, 4, 0, 0, TAU); g.fill();
+      if (Math.random() < .04) Game.fx.push({ k: 'smk', x: x + .5, y: y + .5, z: H + 4, vx: -.1, vy: -.1, vz: 0, t: 0, life: 3, s: 5 });
+      break;
+    }
+    case OT.RUIN: {
+      const r = rng(x * 23 + y * 13); box(g, x + .05, y + .05, .5, .9, 14 + r() * 8, '#8d867a', '#6a6358', '#57514a', 0);
+      g.fillStyle = 'rgba(30,25,20,.5)'; g.beginPath(); g.ellipse(cx + 8, cy + 2, 14, 6, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(40,36,30,.5)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(cx - 14 + k * 9, cy - 4 - r() * 6); g.lineTo(cx - 10 + k * 9, cy + 6); g.stroke(); }
+      break;
+    }
+    case OT.HAYSTACK: { const r = rng(x * 9 + y * 41); g.fillStyle = '#c9a84a'; g.beginPath(); g.ellipse(cx, cy - 2, 17, 9, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(cx, cy - 14, 13, 11, 0, Math.PI, 0); g.fill(); g.strokeStyle = 'rgba(120,90,30,.4)'; g.lineWidth = 1; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(cx - 12 + k * 4, cy - 20 + r() * 4); g.lineTo(cx - 10 + k * 4, cy - 2); g.stroke(); } break; }
+    case OT.WAGON: {
+      g.fillStyle = '#5a4126'; g.fillRect(cx - 18, cy - 10, 36, 11); g.fillStyle = '#3e2c18'; g.fillRect(cx - 18, cy - 10, 36, 3);
+      g.strokeStyle = '#2a1e10'; g.lineWidth = 2; [cx - 12, cx + 12].forEach(wx => { g.beginPath(); g.arc(wx, cy + 2, 7, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(wx - 5, cy + 2); g.lineTo(wx + 5, cy + 2); g.moveTo(wx, cy - 3); g.lineTo(wx, cy + 7); g.stroke(); });
+      g.strokeStyle = '#6a5438'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI + k * (Math.PI / 4); g.moveTo(cx - 14 + k * 7, cy - 10); g.lineTo(cx - 10 + k * 7, cy - 22); } g.stroke();
+      break;
+    }
+    case OT.BIGTREE: {
+      const H = 70 + h * 20, sw = Math.sin(t * .8 + h * 7) * 1.4;
+      g.fillStyle = '#3a281a'; g.fillRect(cx - 4, cy - 14, 8, 16);
+      for (let k = 0; k < 5; k++) { const yy = cy - 12 - k * (H / 6), wv = 24 - k * 4; g.fillStyle = rgb([34 + k * 5, 58 + k * 7, 30 + k * 3], .92); g.beginPath(); g.moveTo(cx - wv + sw * k * .3, yy); g.lineTo(cx + sw * (k + 1) * .4, yy - H / 3); g.lineTo(cx + wv + sw * k * .3, yy); g.closePath(); g.fill(); }
+      break;
+    }
+    case OT.FENCE: {
+      const sameL = m.in(x, y + 1) && m.O(x, y + 1) === o, sameR = m.in(x + 1, y) && m.O(x + 1, y) === o;
+      g.strokeStyle = '#6a5436'; g.lineWidth = 2.2;
+      if (!sameL) { const a = iso(x, y + 1), b = iso(x, y); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[0], a[1] - 15); g.moveTo(b[0], b[1]); g.lineTo(b[0], b[1] - 15); g.moveTo(a[0], a[1] - 11); g.lineTo(b[0], b[1] - 11); g.stroke(); }
+      if (!sameR) { const a = iso(x + 1, y), b = iso(x + 1, y + 1); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[0], a[1] - 15); g.moveTo(b[0], b[1]); g.lineTo(b[0], b[1] - 15); g.moveTo(a[0], a[1] - 11); g.lineTo(b[0], b[1] - 11); g.stroke(); }
+      break;
+    }
+    case OT.CROSS: { g.strokeStyle = '#8a7a5a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(cx, cy + 2); g.lineTo(cx, cy - 22); g.moveTo(cx - 7, cy - 15); g.lineTo(cx + 7, cy - 15); g.stroke(); g.fillStyle = 'rgba(10,10,5,.2)'; g.beginPath(); g.ellipse(cx, cy + 2, 6, 2.4, 0, 0, TAU); g.fill(); break; }
+    case OT.STUMP: { g.fillStyle = '#6a4e30'; g.beginPath(); g.ellipse(cx, cy - 3, 9, 6, 0, 0, TAU); g.fill(); g.strokeStyle = '#4a3420'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, cy - 3, 5, 3.2, 0, 0, TAU); g.stroke(); g.fillStyle = '#4a3420'; g.fillRect(cx - 8, cy - 2, 16, 4); break; }
+    case OT.BARREL: { g.fillStyle = '#6a4a28'; g.beginPath(); g.ellipse(cx, cy - 7, 7, 8, 0, 0, TAU); g.fill(); g.strokeStyle = '#3a2a16'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(cx, cy - 11, 7, 3, 0, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(cx, cy - 2, 7.3, 3, 0, 0, TAU); g.stroke(); break; }
+    case OT.WELL: {
+      box(g, x + .22, y + .22, .56, .56, 10, '#8d867a', '#6a6358', '#57514a'); g.strokeStyle = '#4a3a24'; g.lineWidth = 2.4;
+      g.beginPath(); g.moveTo(cx - 9, cy - 10); g.lineTo(cx - 9, cy - 28); g.lineTo(cx + 9, cy - 28); g.lineTo(cx + 9, cy - 10); g.stroke();
+      g.beginPath(); g.moveTo(cx - 9, cy - 24); g.lineTo(cx + 9, cy - 20); g.stroke(); g.fillStyle = '#5a4a30'; g.fillRect(cx - 1.5, cy - 24, 3, 14);
+      break;
+    }
+    case OT.SHRINE: {
+      box(g, x + .3, y + .35, .4, .3, 16, '#8a7050', '#6a5438', '#564430'); g.fillStyle = '#7a5a30'; const p2 = iso(x + .5, y + .5); g.beginPath(); g.moveTo(p2[0] - 10, p2[1] - 16); g.lineTo(p2[0], p2[1] - 26); g.lineTo(p2[0] + 10, p2[1] - 16); g.closePath(); g.fill();
+      g.strokeStyle = '#efe2c0'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(p2[0], p2[1] - 22); g.lineTo(p2[0], p2[1] - 8); g.moveTo(p2[0] - 5, p2[1] - 17); g.lineTo(p2[0] + 5, p2[1] - 17); g.stroke();
+      break;
+    }
+    case OT.REEDS: { const r = rng(x * 19 + y * 7); g.strokeStyle = '#8a9a4a'; g.lineWidth = 1.4; for (let k = 0; k < 7; k++) { const px = cx + (r() - .5) * 26, sway = Math.sin(t * 1.6 + k + h * 5) * 3; g.beginPath(); g.moveTo(px, cy + 4); g.quadraticCurveTo(px + sway * .5, cy - 10, px + sway, cy - 22 - r() * 6); g.stroke(); } break; }
+    case OT.FERN: { const r = rng(x * 13 + y * 37); for (let k = 0; k < 4; k++) { const a = -1.3 + k * .75, px = cx + Math.cos(a) * 10, py = cy - 2 + Math.sin(a) * 4; g.strokeStyle = rgb([44, 84, 40], 1); g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx, cy + 2); g.quadraticCurveTo((cx + px) / 2, cy - 14, px, py - 8 - r() * 4); g.stroke(); } break; }
   }
 }
 

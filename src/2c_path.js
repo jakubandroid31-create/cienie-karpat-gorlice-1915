@@ -5,10 +5,18 @@ function bfs(map, sx, sy) {
   return seen;
 }
 
+/* Dostępność pola dla jednostki pływającej (np. Niedźwiedź) – pozwala też na GT.WATER.
+   Nie modyfikujemy GMap (plik TEREN) – liczymy to tutaj z tych samych pól mapy. */
+function walkSwim(map, x, y) {
+  if (!map.in(x, y)) return false;
+  const k = y * N + x;
+  return !BLOCK_MOVE.has(map.o[k]) && !map.blk.has(k);
+}
+
 /* ---- A* ---- */
-function findPath(map, sx, sy, tx, ty, loose) {
+function findPath(map, sx, sy, tx, ty, loose, swim) {
   sx |= 0; sy |= 0; tx |= 0; ty |= 0;
-  const W = loose ? (x, y) => map.walkLoose(x, y) : (x, y) => map.walk(x, y);
+  const W = swim ? (x, y) => walkSwim(map, x, y) : loose ? (x, y) => map.walkLoose(x, y) : (x, y) => map.walk(x, y);
   if (!W(tx, ty)) { let best = null, bd = 1e9; for (let rr = 1; rr <= 3 && !best; rr++) for (let j = ty - rr; j <= ty + rr; j++) for (let i = tx - rr; i <= tx + rr; i++) if (W(i, j)) { const d = dist(i, j, tx, ty) * 10 + dist(i, j, sx, sy) * .01; if (d < bd) { bd = d; best = [i, j]; } } if (!best) return null; [tx, ty] = best; }
   if (sx === tx && sy === ty) return [];
   const g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), closed = new Uint8Array(N * N);

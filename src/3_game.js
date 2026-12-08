@@ -19,14 +19,24 @@ function vis(e) {
 
 function startMission(idx, diff, save) {
   Game.mi = idx; Game.diff = diff; const M = Game.M = MISSIONS[idx];
+  const squad = M.squad || [0, 1, 2];
   Game.map = buildMission(idx); Game.t = 0; Game.bombs = []; Game.smokes = []; Game.fx = []; Game.freed = []; Game.rocks = [];
   Game.alarm = { on: false, t: 0, count: 0, reinf: 0, x: 0, y: 0 }; Game.stats = { kills: 0, alarms: 0 }; Game.mode = null; Game.over = false; Game.hintsDone = {}; Game.goalsDone = {};
   Game.showCones = Settings.cones || idx === 0;
+  Game.sniff = { t: 0 };
   Game.objs = M.objs.map(o => Object.assign({ destroyed: false, collected: false, freed: false }, o));
-  Game.units = HEROES.map((h, i) => ({ hero: i, x: M.start[i][0] + .5, y: M.start[i][1] + .5, hp: 100, dir: -Math.PI * .75, path: [], posture: 'stand', run: false, carry: null, dead: false,
-    ammo: i === 2 ? M.eq.ammo : 0, pistol: 8, bombs: i === 1 ? M.eq.bombs : 0, smoke: i === 1 ? M.eq.smoke : 0, meds: i === 2 ? M.eq.meds : 0, task: null, busy: 0, busyTxt: '', stepT: 0, noiseT: 0, phase: 0, moving: false, hidden: false, onTower: false }));
+  Game.units = squad.map((hero, k) => {
+    const H = HEROES[hero], st = M.start[k] || M.start[0];
+    return {
+      hero, x: st[0] + .5, y: st[1] + .5, hp: 100, dir: -Math.PI * .75, path: [], posture: 'stand', run: false, carry: null, dead: false,
+      ammo: hero === 2 ? M.eq.ammo : 0, pistol: (hero === 0 || hero === 4) ? 8 : 0, bombs: hero === 1 ? M.eq.bombs : 0, smoke: hero === 1 ? M.eq.smoke : 0,
+      meds: hero === 2 ? M.eq.meds : (hero === 4 ? 1 : 0), ropes: hero === 3 ? (M.eq.ropes !== undefined ? M.eq.ropes : 3) : 0,
+      disguised: hero === 4 ? (M.eq.disguise !== false) : false, swim: !!H.swim, animal: !!H.animal,
+      task: null, busy: 0, busyTxt: '', stepT: 0, noiseT: 0, phase: 0, moving: false, hidden: false, onTower: false
+    };
+  });
   Game.enemies = M.enemies.map((d, i) => mkEnemy(d, i));
-  Game.sel = [0];
+  Game.sel = [squad[0]];
   updateBlockers();
   if (save) applySave(save);
   const c = Game.units[0]; centerCam(c.x, c.y, true);
@@ -79,7 +89,7 @@ function rayLen(x, y, a, max, skip = 0) {
 const alive = () => Game.units.filter(u => !u.dead);
 function toast(msg, cls) { UI.toast(msg, cls); }
 function setPath(ent, tx, ty, loose) {
-  const p = findPath(Game.map, ent.x, ent.y, tx, ty, loose);
+  const p = findPath(Game.map, ent.x, ent.y, tx, ty, loose, !!ent.swim);
   ent.path = p || []; return !!p;
 }
 function nearestWalkable(x, y, taken) {
@@ -132,6 +142,23 @@ function killEnemy(e, how) {
   if (e.t === 'sl') { e.destroyed = true; toast('Reflektor zniszczony'); }
   if (e.id) checkGoals(true);
 }
+const STUN_DUR = 20, BITE_DUR = 6, TALK_DUR = 12;
+function stunEnemy(e, dur) {
+  if (e.dead || e.stunned) return; e.stunned = true; e.stunT = dur; e.state = 'stunned'; e.path = []; e.sus = 0; e.talking = false;
+}
+function wakeStun(e) {
+  e.stunned = false; e.stunT = 0;
+  if (e.bound) { e.state = 'dead'; return; }
+  if (e.dead) return;
+  e.state = 'alert'; toast('Wartownik budzi się i podnosi alarm!', 'bad'); raiseAlarm(e.x, e.y);
+}
+function bindEnemy(e) {
+  if (e.dead) return; e.bound = true; e.stunned = false; e.dead = true; e.state = 'dead'; e.path = [];
+  if (e.id) checkGoals(true);
+}
+function talkEnemy(e, u) {
+  if (e.dead) return; e.talking = true; e.talkT = TALK_DUR; e.talkWho = u; e.state = 'talk'; e.path = []; e.sus = 0;
+}
 function hurtUnit(u, dmg, src) {
   if (u.dead) return; u.hp -= dmg; Snd.sfx('hit'); Game.fx.push({ k: 'blood', x: u.x, y: u.y, t: 0, life: .6 });
   if (Game.sel.includes(u.hero)) vibrate(60);
@@ -140,9 +167,9 @@ function hurtUnit(u, dmg, src) {
 
 /* ---------- Wydawanie rozkazów ---------- */
 function orderMove(ids, wx, wy, run) {
-  const taken = new Set(); const us = ids.map(i => Game.units[i]).filter(u => !u.dead);
+  const taken = new Set(); const us = ids.map(i => heroUnit(i)).filter(u => u && !u.dead);
   us.forEach((u, k) => {
-    const off = k === 0 ? [0, 0] : [[1, 0], [0, 1], [1, 1], [-1, 0]][k - 1];
+    const off = k === 0 ? [0, 0] : [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1], [-1, -1], [-1, 1], [1, -1]][(k - 1) % 8];
     const p = nearestWalkable(wx + off[0], wy + off[1], taken) || nearestWalkable(wx, wy, taken); if (!p) return;
     taken.add(p[1] * N + p[0]); u.task = null; u.busy = 0;
     if (setPath(u, p[0], p[1])) { u.run = !!run && !u.carry; if (u.run && u.posture === 'crawl') u.posture = 'stand'; }
@@ -155,14 +182,14 @@ function issueTask(u, type, tgt) {
   if (!taskInRange(u, u.task)) { setPath(u, tx, ty, type === 'cut'); if (u.path.length === 0 && !taskInRange(u, u.task)) { toast('Nie da się tam dojść.', 'bad'); u.task = null; } }
   else u.path = [];
 }
-function taskRange(type) { return { knife: 1.25, carry: 1.1, cut: 1.5, defuse: 1.5, heal: 1.4, bomb: 1.4, remote: 1.4, use: 1.6, decoy: 9, smoke: 8, pistol: 7, snipe: 10 }[type] || 1; }
+function taskRange(type) { return { knife: 1.25, carry: 1.1, cut: 1.5, defuse: 1.5, heal: 1.4, bomb: 1.4, remote: 1.4, use: 1.6, decoy: 9, smoke: 8, pistol: 7, snipe: 10, stun: 1.3, bind: 1.6, push: 1.7, talk: 7, dogbite: 1.3, fetch: 1.2 }[type] || 1; }
 function tpos(t) { return t.x !== undefined ? [t.x, t.y] : [t[0] + .5, t[1] + .5]; }
 function taskInRange(u, task) {
   const [x, y] = tpos(task.tgt); let r = taskRange(task.type);
   if (task.type === 'snipe' && u.onTower) r += 4;
   const d = dist(u.x, u.y, x, y);
   if (d > r) return false;
-  if (['pistol', 'snipe'].includes(task.type) && !los(u.x, u.y, x, y)) return false;
+  if (['pistol', 'snipe', 'talk'].includes(task.type) && !los(u.x, u.y, x, y)) return false;
   return true;
 }
 function doTask(u) {
@@ -171,7 +198,7 @@ function doTask(u) {
   const m = Game.map;
   switch (T.type) {
     case 'knife': { const e = T.tgt; if (e.dead) return; killEnemy(e); Snd.sfx('knife'); noise(u.x, u.y, 1.2); Game.fx.push({ k: 'slash', x: e.x, y: e.y, t: 0, life: .4 }); break; }
-    case 'carry': { const e = T.tgt; if (!e.dead || e.carried) return; e.carried = true; e.hidden = false; u.carry = e; u.posture = 'stand'; u.run = false; Snd.sfx('pickup'); toast('Zawisza niesie ciało. Ponów akcję (N), aby je odłożyć.'); break; }
+    case 'carry': { const e = T.tgt; if (!e.dead || e.carried || e.bound) return; e.carried = true; e.hidden = false; u.carry = e; u.posture = 'stand'; u.run = false; Snd.sfx('pickup'); toast(`${HEROES[u.hero].short} niesie ciało. Ponów akcję (N), aby je odłożyć.`); break; }
     case 'cut': { const [tx, ty] = T.tgt; u.busy = 1.4; u.busyTxt = 'tnie drut'; u.after = () => { if (m.O(tx, ty) === OT.WIRE) { m.o[ty * N + tx] = 0; Snd.sfx('cut'); groundDirty(); } }; break; }
     case 'defuse': { const [tx, ty] = T.tgt; u.busy = 2; u.busyTxt = 'rozbraja'; u.after = () => { m.mines.delete(ty * N + tx); Snd.sfx('cut'); toast('Mina rozbrojona.'); }; break; }
     case 'heal': { const a = T.tgt; if (a.dead || u.meds <= 0) return; u.busy = 1; u.busyTxt = 'opatruje'; u.after = () => { a.hp = Math.min(100, a.hp + 60); u.meds--; Snd.sfx('heal'); toast(`${HEROES[a.hero].short} opatrzony (+60).`, 'good'); }; break; }
@@ -185,6 +212,24 @@ function doTask(u) {
     case 'pistol': { const e = T.tgt; if (e.dead || u.pistol <= 0) return; u.pistol--; Snd.sfx('shot'); Game.fx.push({ k: 'tracer', x0: u.x, y0: u.y, x1: e.x, y1: e.y, t: 0, life: .15 }); if (Math.random() < .85) killEnemy(e); noise(u.x, u.y, 10, true); break; }
     case 'snipe': { const e = T.tgt; if (e.dead || u.ammo <= 0) return; u.ammo--; Snd.sfx('silenced'); Game.fx.push({ k: 'tracer', x0: u.x, y0: u.y, x1: e.x, y1: e.y, t: 0, life: .12 }); killEnemy(e); noise(u.x, u.y, 2.5); break; }
     case 'use': { const o = T.tgt.obj; if (o.kind === 'pris' && !o.freed) freePris(o); break; }
+    case 'stun': { const e = T.tgt; if (e.dead) return; u.busy = .6; u.busyTxt = 'ogłusza'; u.after = () => { stunEnemy(e, STUN_DUR); Snd.sfx('knife'); toast('Wartownik ogłuszony ciupagą.', 'good'); }; break; }
+    case 'bind': { const e = T.tgt; if (e.dead || !e.stunned) { toast('Można związać tylko ogłuszonego wroga.', 'bad'); return; } if (u.ropes <= 0) { toast('Brak lin do wiązania!', 'bad'); return; } u.busy = 1.2; u.busyTxt = 'wiąże'; u.after = () => { u.ropes--; bindEnemy(e); Snd.sfx('cut'); toast('Wróg związany – nie obudzi się i nie podniesie alarmu.', 'good'); }; break; }
+    case 'push': {
+      const m2 = Game.map, gx = Math.floor(x), gy = Math.floor(y);
+      const CRATE_TYPES = [OT.CRATE].concat(typeof OT.BARREL !== 'undefined' ? [OT.BARREL] : []);
+      let best = null, bd = 2.2;
+      for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) { if (!m2.in(i, j)) continue; if (CRATE_TYPES.includes(m2.O(i, j))) { const d = dist(i + .5, j + .5, x, y); if (d < bd) { bd = d; best = [i, j, m2.O(i, j)]; } } }
+      if (!best) { toast('Brak skrzyni lub beczki w zasięgu.', 'bad'); return; }
+      const [ci, cj, ot] = best;
+      let stepx = Math.sign(ci - (u.x | 0)), stepy = Math.sign(cj - (u.y | 0));
+      if (!stepx && !stepy) { stepx = Math.round(Math.cos(u.dir)); stepy = Math.round(Math.sin(u.dir)); }
+      const nx = ci + stepx, ny = cj + stepy;
+      if (!m2.in(nx, ny) || m2.O(nx, ny) !== OT.NONE || m2.G(nx, ny) === GT.WATER || m2.blk.has(ny * N + nx)) { toast('Nie da się tam przesunąć skrzyni.', 'bad'); return; }
+      u.busy = .7; u.busyTxt = 'przesuwa'; u.after = () => { m2.o[cj * N + ci] = 0; m2.o[ny * N + nx] = ot; Snd.sfx('cut'); groundDirty(); updateBlockers(); toast('Niedźwiedź przesunął skrzynię.'); }; break;
+    }
+    case 'talk': { const e = T.tgt; if (e.dead) return; talkEnemy(e, u); Snd.sfx('whistle'); toast('Wanda zagaduje wartownika – odwraca jego uwagę.', 'good'); break; }
+    case 'dogbite': { const e = T.tgt; if (e.dead) return; stunEnemy(e, BITE_DUR); Snd.sfx('hit'); toast('Wilk powalił wartownika!', 'good'); break; }
+    case 'fetch': { const o = T.tgt.obj; if (o.collected) return; u.busy = .5; u.busyTxt = 'aportuje'; u.after = () => { o.collected = true; Snd.sfx('goal'); toast(`Wilk przynosi ${o.label.toLowerCase()}!`, 'good'); checkGoals(true); const h = alive().find(x => x !== u && !x.animal); if (h) setPath(u, h.x, h.y); }; break; }
   }
 }
 function freePris(o) {
@@ -214,6 +259,17 @@ function update(dt) {
   // wskazówki prologu
   if (Game.M.hints) Game.M.hints.forEach((h, i) => { if (Game.hintsDone[i]) return; if (alive().some(u => dist(u.x, u.y, h.x + .5, h.y + .5) < h.r)) { Game.hintsDone[i] = true; UI.hint(h.text); } });
   Game.goalT = (Game.goalT || 0) - dt; if (Game.goalT <= 0) { Game.goalT = .4; checkGoals(); }
+  // węszenie Wilka
+  if (Game.sniff && Game.sniff.t > 0) {
+    Game.sniff.t -= dt; Game.sniff.pT = (Game.sniff.pT || 0) - dt;
+    const dog = heroUnit(5);
+    if (dog && !dog.dead && Game.sniff.pT <= 0) {
+      Game.sniff.pT = .5;
+      for (const en of Game.enemies) if (!en.dead && dist(en.x, en.y, dog.x, dog.y) < 9) Game.fx.push({ k: 'mark', x: en.x, y: en.y, t: 0, life: .5 });
+      for (const k of Game.map.mines) { const mx = k % N, my = (k / N) | 0; if (dist(mx + .5, my + .5, dog.x, dog.y) < 9) Game.fx.push({ k: 'mark', x: mx + .5, y: my + .5, t: 0, life: .5 }); }
+    }
+    if (Game.sniff.t <= 0) toast('Wilk przestaje węszyć.');
+  }
 }
 
 function moveAlong(ent, sp, dt) {
@@ -230,7 +286,8 @@ function updUnit(u, dt) {
   const m = Game.map;
   if (u.busy > 0) { u.busy -= dt; if (u.busy <= 0) { u.busy = 0; if (u.after) { const f = u.after; u.after = null; f(); } } return; }
   if (u.task) { if (u.task.tgt && u.task.tgt.dead === false && ['carry'].includes(u.task.type)) { u.task = null; } else if (taskInRange(u, u.task)) { doTask(u); return; } else if (!u.path.length) { const [x, y] = tpos(u.task.tgt); setPath(u, x, y, u.task.type === 'cut'); if (!u.path.length) u.task = null; } else if (u.task.tgt.x !== undefined && u.task.tgt.dead !== undefined && !u.task.tgt.dead) { const tg = u.task.tgt, last = u.path[u.path.length - 1]; if (dist(last[0], last[1], tg.x, tg.y) > 1.5) setPath(u, tg.x, tg.y); } }
-  const sp = u.carry ? 1.25 : u.posture === 'crawl' ? .85 : u.run ? 3.5 : 2.0;
+  const H = HEROES[u.hero];
+  const sp = u.carry ? (H.carrySpd || 1.25) : u.posture === 'crawl' ? .85 : u.run ? (H.animal ? 4.2 : 3.5) : (H.animal ? 2.7 : 2.0);
   const wasMoving = moveAlong(u, sp, dt);
   if (!u.path.length) u.run = false;
   if (wasMoving) {
@@ -247,6 +304,13 @@ function updUnit(u, dt) {
 
 function updEnemy(e, dt) {
   if (e.dead) return;
+  if (e.stunned) { e.stunT -= dt; if (e.stunT <= 0) wakeStun(e); return; }
+  if (e.talking) {
+    e.talkT -= dt; const w = e.talkWho;
+    if (w && !w.dead) { e.want = Math.atan2(w.y - e.y, w.x - e.x); const td = angDiff(e.dir, e.want); e.dir += clamp(td, -dt * 3.2, dt * 3.2); }
+    if (e.talkT <= 0) { e.talking = false; e.state = 'guard'; e.lookT = 1; }
+    return;
+  }
   const V = vis(e), D = DIFFS[Game.diff];
   e.phase += dt;
   // reflektor
@@ -283,7 +347,10 @@ function updEnemy(e, dt) {
   if (bestR > 0) {
     const was = e.sus; e.sus += bestR * dt * D.sus;
     if (was < .25 && e.sus >= .25) Snd.sfx('sus');
-    if (e.sus >= 1) { setAlert(e, { x: best.x, y: best.y }); return; }
+    if (e.sus >= 1) {
+      if (best && best.animal) { e.state = 'invest'; e.target = { x: best.x, y: best.y }; e.sus = .4; e.stateT = 0; if (e.t !== 'mg') setPath(e, best.x, best.y); e.want = Math.atan2(best.y - e.y, best.x - e.x); return; }
+      setAlert(e, { x: best.x, y: best.y }); return;
+    }
     if (e.sus > .25) { e.want = Math.atan2(best.y - e.y, best.x - e.x); if (e.state !== 'sus') { e.prev = e.state; e.state = 'sus'; } e.path = []; e.target = { x: best.x, y: best.y }; e.stateT = 0; }
   } else e.sus = Math.max(0, e.sus - dt * .22);
   // ciała
@@ -322,17 +389,27 @@ function updEnemy(e, dt) {
 }
 function returnToPost(e) { if (e.t === 'mg') { e.state = 'guard'; return; } if (e.route) { const p = e.route[e.ri]; setPath(e, p[0], p[1]); } else setPath(e, e.base.x, e.base.y); }
 
+function inForbidden(x, y) {
+  const F = (Game.M && Game.M.forbidden) || [];
+  return F.some(([fx, fy, fw, fh]) => x >= fx && x < fx + fw && y >= fy && y < fy + fh);
+}
 function seeRate(e, u, V) {
   const d = dist(e.x, e.y, u.x, u.y); if (d > V.far) return 0;
   if (u.hidden) return 0;
+  const disg = u.hero === 4 && u.disguised && u.posture !== 'crawl' && !u.run && !u.carry && !inForbidden(u.x, u.y);
+  if (disg && d > 1.5) return 0;
   const a = Math.atan2(u.y - e.y, u.x - e.x);
-  if (Math.abs(angDiff(e.dir, a)) > V.fov / 2) { if (d < .9 && e.t !== 'sl' && u.posture !== 'crawl') return 2; return 0; }
-  if (!los(e.x, e.y, u.x, u.y, e.t === 'sl' ? 1.8 : 0)) return 0;
-  if (e.t === 'sl') return 5;
-  if (u.onTower && d > V.near) return u.posture === 'crawl' ? 0 : .8;
-  if (d <= V.near) return u.posture === 'crawl' ? 2.4 : 6;
-  if (u.posture === 'crawl') return 0;
-  return (u.run ? 2.4 : 1.25) * (1 - (d - V.near) / (V.far - V.near) * .55);
+  let r;
+  if (Math.abs(angDiff(e.dir, a)) > V.fov / 2) { r = (d < .9 && e.t !== 'sl' && u.posture !== 'crawl') ? 2 : 0; }
+  else if (!los(e.x, e.y, u.x, u.y, e.t === 'sl' ? 1.8 : 0)) r = 0;
+  else if (e.t === 'sl') r = 5;
+  else if (u.onTower && d > V.near) r = u.posture === 'crawl' ? 0 : .8;
+  else if (d <= V.near) r = u.posture === 'crawl' ? 2.4 : 6;
+  else if (u.posture === 'crawl') r = 0;
+  else r = (u.run ? 2.4 : 1.25) * (1 - (d - V.near) / (V.far - V.near) * .55);
+  if (disg) r *= .15;
+  if (u.animal) r *= .5;
+  return r;
 }
 
 /* ---------- Wybuchy ---------- */
@@ -399,8 +476,8 @@ function makeSave() {
   let g = ''; for (let k = 0; k < N * N; k++) g += String.fromCharCode(48 + m.g[k]);
   return {
     v: 1, mi: Game.mi, diff: Game.diff, t: Game.t, date: new Date().toISOString(), o, g, mines: [...m.mines],
-    units: Game.units.map(u => ({ x: u.x, y: u.y, hp: u.hp, dir: u.dir, posture: u.posture, dead: u.dead, ammo: u.ammo, pistol: u.pistol, bombs: u.bombs, smoke: u.smoke, meds: u.meds, carry: u.carry ? Game.enemies.indexOf(u.carry) : -1 })),
-    enemies: Game.enemies.map(e => ({ t: e.t, id: e.id, x: e.x, y: e.y, dir: e.dir, route: e.route, ri: e.ri, look: e.look, base: e.base, state: e.state === 'alert' ? 'search' : e.state, dead: e.dead, carried: e.carried, hidden: e.hidden, burned: e.burned, found: e.found, sweep: e.sweep, reinf: e.reinf })),
+    units: Game.units.map(u => ({ x: u.x, y: u.y, hp: u.hp, dir: u.dir, posture: u.posture, dead: u.dead, ammo: u.ammo, pistol: u.pistol, bombs: u.bombs, smoke: u.smoke, meds: u.meds, ropes: u.ropes, disguised: u.disguised, carry: u.carry ? Game.enemies.indexOf(u.carry) : -1 })),
+    enemies: Game.enemies.map(e => ({ t: e.t, id: e.id, x: e.x, y: e.y, dir: e.dir, route: e.route, ri: e.ri, look: e.look, base: e.base, state: ['alert', 'talk', 'stunned'].includes(e.state) ? 'search' : e.state, dead: e.dead, carried: e.carried, hidden: e.hidden, burned: e.burned, found: e.found, sweep: e.sweep, reinf: e.reinf })),
     objs: Game.objs.map(o => ({ destroyed: o.destroyed, collected: o.collected, freed: o.freed })),
     bombs: Game.bombs, alarm: { count: Game.alarm.count, reinf: Game.alarm.reinf }, stats: Game.stats, hints: Game.hintsDone, goalsDone: Game.goalsDone
   };
