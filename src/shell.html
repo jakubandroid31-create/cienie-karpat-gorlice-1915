@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b2418">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cienie Karpat">
+<meta name="description" content="Cienie Karpat: Gorlice 1915 – taktyczna skradanka czasu rzeczywistego w stylu klasycznych Commandos.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Cienie Karpat: Gorlice 1915</title>
+<style>
+:root{--ui:1;--paper:#eadfc4;--paper2:#d8c59c;--ink:#2a2118;--brass:#b8954f;--brass2:#7a5f2e;--red:#9b2a1c;--leather:#4a3424;--steel:#4d4f4c;--hudH:9.6rem;--topH:2.6rem}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:calc(16px*var(--ui))}
+html,body{margin:0;height:100%;overflow:hidden;background:#0e0c09;color:var(--paper);font-family:Georgia,'Palatino Linotype','Book Antiqua',serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+canvas{display:block}
+#game,#menuBg{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh}
+#menuBg{z-index:5}
+button{font-family:inherit;cursor:pointer}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:20;padding:max(.6rem,env(safe-area-inset-top)) max(.6rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.6rem,env(safe-area-inset-left))}
+.screen.on{display:flex}
+.dim{background:rgba(10,8,5,.55)}
+.panel{background:radial-gradient(ellipse at 30% 20%,#f3e9d0,#e0cfa6 70%,#cbb383);color:var(--ink);border:2px solid #6b5536;box-shadow:0 0 0 .3rem #2b2118,0 .8rem 2.5rem #000c,inset 0 0 3rem rgba(120,80,30,.25);border-radius:.25rem;padding:1.2rem 1.5rem;width:min(58rem,100%);max-height:100%;overflow:auto;position:relative;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.panel.narrow{width:min(32rem,100%)}
+.panel h1,.panel h2,.panel h3{font-family:'Courier New',Courier,monospace;letter-spacing:.06em;margin:.2rem 0 .6rem;color:#3a2a18}
+.panel h2{font-size:1.35rem;border-bottom:2px dashed #8a6d43;padding-bottom:.35rem}
+.panel h3{font-size:1.02rem;margin-top:1rem}
+.panel p,.panel li{line-height:1.5;font-size:.95rem}
+.stamp{position:absolute;right:1.2rem;top:.9rem;transform:rotate(-12deg);border:3px double var(--red);color:var(--red);font:bold .95rem 'Courier New',monospace;padding:.15rem .5rem;opacity:.75;letter-spacing:.15em;pointer-events:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;background:linear-gradient(#5a4430,#3a2a1c);color:#f1e3c2;border:1px solid #1d140c;box-shadow:inset 0 1px 0 #8b6d4a,0 2px 0 #1a120a;padding:.55rem 1rem;border-radius:.2rem;font-size:.95rem;min-height:2.6rem;letter-spacing:.03em}
+.btn:hover{background:linear-gradient(#6d5238,#46321f)}
+.btn:active{transform:translateY(1px)}
+.btn.red{background:linear-gradient(#9b2a1c,#64180f)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid #6b5536;box-shadow:none}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end;margin-top:1rem}
+/* title */
+#s-title{justify-content:flex-start;align-items:center;padding-left:max(4vw,env(safe-area-inset-left))}
+.titlebox{display:flex;flex-direction:column;gap:.5rem;width:min(25rem,92vw)}
+.logo{font-family:'Courier New',monospace;color:#2a1d10;text-shadow:0 1px 0 #f5e8c8;margin-bottom:.6rem}
+.logo .a{font-size:clamp(2.1rem,6vw,3.4rem);font-weight:bold;letter-spacing:.08em;line-height:1;color:#3b2412}
+.logo .b{font-size:clamp(1rem,3vw,1.5rem);letter-spacing:.35em;color:var(--red);margin-top:.3rem}
+.mbtn{background:linear-gradient(90deg,rgba(60,40,22,.92),rgba(60,40,22,.72));color:#f2e4c4;border:1px solid #20150b;border-left:.35rem solid var(--red);text-align:left;padding:.7rem 1rem;font-size:1.05rem;letter-spacing:.04em;box-shadow:0 2px 6px #0007;min-height:2.9rem}
+.mbtn:hover{border-left-color:var(--brass);background:linear-gradient(90deg,rgba(84,58,32,.95),rgba(70,48,26,.8))}
+.mbtn small{display:block;font-size:.72rem;opacity:.7;margin-top:.1rem}
+.foot{position:fixed;right:max(.8rem,env(safe-area-inset-right));bottom:max(.5rem,env(safe-area-inset-bottom));font-size:.75rem;color:#3a2a18;opacity:.8;text-align:right;z-index:21;max-width:60vw}
+/* mission list */
+.mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:.55rem;margin:.6rem 0}
+.mcard{border:1px solid #7a5f3a;background:rgba(255,250,235,.45);padding:.55rem .7rem;cursor:pointer;position:relative;border-radius:.15rem;min-height:4.4rem}
+.mcard:hover{background:rgba(255,250,235,.8)}
+.mcard.sel{outline:3px solid var(--red);background:#fff7e2}
+.mcard.lock{opacity:.5}
+.mcard b{display:block;font-size:.93rem}
+.mcard span{font-size:.78rem;opacity:.8}
+.mcard i{position:absolute;right:.5rem;top:.35rem;font-style:normal;color:var(--red);font-weight:bold}
+.seg{display:inline-flex;border:1px solid #6b5536;border-radius:.2rem;overflow:hidden}
+.seg button{background:transparent;border:0;padding:.5rem .9rem;color:var(--ink);font-size:.92rem;min-height:2.4rem}
+.seg button.on{background:#3a2a1c;color:#f1e3c2}
+/* briefing */
+.brief{display:grid;grid-template-columns:1.4fr 1fr;gap:1rem}
+.typed{font-family:'Courier New',monospace;font-size:.93rem;line-height:1.55;white-space:pre-wrap;min-height:8rem}
+.goals li{margin:.2rem 0}
+#briefMap{width:100%;aspect-ratio:2/1;background:#c9b688;border:1px solid #7a5f3a}
+.eq{font-size:.85rem;opacity:.9}
+/* tabs */
+.tabs{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.7rem}
+.tabs button{background:transparent;border:1px solid #6b5536;padding:.45rem .8rem;font-size:.9rem;color:var(--ink);border-radius:.15rem .15rem 0 0;min-height:2.3rem}
+.tabs button.on{background:#3a2a1c;color:#f1e3c2}
+.hero{display:flex;gap:.9rem;align-items:flex-start;margin-bottom:.9rem}
+.hero canvas{border:2px solid #5a4430;flex:none}
+/* settings */
+.set{display:grid;grid-template-columns:minmax(9rem,14rem) 1fr;gap:.55rem 1rem;align-items:center}
+.set label{font-size:.92rem}
+.set input[type=range]{width:100%;accent-color:#7a2a1c;min-height:1.8rem}
+.set select{font:inherit;padding:.35rem;background:#fff8e8;border:1px solid #6b5536;min-height:2.2rem}
+/* downloads */
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:.7rem}
+.dlc{border:1px solid #7a5f3a;background:rgba(255,250,235,.5);padding:.8rem;display:flex;flex-direction:column;gap:.45rem}
+.dlc h3{margin:0}
+.dlc .ic{font-size:1.9rem}
+.dlc p{font-size:.82rem;margin:0}
+.dlc .btn{font-size:.85rem;padding:.45rem .6rem}
+code,kbd{font-family:'Courier New',monospace;background:rgba(60,40,20,.12);padding:0 .25rem;border-radius:.15rem;font-size:.85em}
+/* HUD */
+#topbar{position:fixed;left:0;right:0;top:0;height:calc(var(--topH) + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(.4rem,env(safe-area-inset-right)) 0 max(.4rem,env(safe-area-inset-left));display:none;align-items:center;gap:.4rem;z-index:10;background:linear-gradient(#2b2016ee,#1d150ecc);border-bottom:2px solid var(--brass2);color:#ecdcb8;pointer-events:auto}
+#topbar .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Courier New',monospace;font-size:.88rem;letter-spacing:.05em}
+.tb{background:linear-gradient(#4b3826,#2d2116);border:1px solid #120c07;color:#f0e1bf;height:2rem;min-width:2.2rem;padding:0 .5rem;border-radius:.2rem;font-size:.85rem;display:inline-flex;align-items:center;justify-content:center;gap:.25rem}
+.tb.on{background:linear-gradient(#8e2a1a,#5c160c)}
+#hud{position:fixed;left:0;right:0;bottom:0;height:calc(var(--hudH) + env(safe-area-inset-bottom));display:none;gap:.45rem;padding:.4rem max(.45rem,env(safe-area-inset-right)) calc(.4rem + env(safe-area-inset-bottom)) max(.45rem,env(safe-area-inset-left));z-index:10;background:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 5px),linear-gradient(#5a3f29,#3a2818 60%,#2a1d11);border-top:3px solid var(--brass);box-shadow:0 -4px 14px #000a,inset 0 2px 0 #8a6a42}
+.box{background:linear-gradient(#262622,#1a1a17);border:2px solid #8f7442;box-shadow:inset 0 0 0 1px #000,inset 0 0 10px #000;border-radius:.25rem;position:relative}
+.rivet{position:absolute;width:.35rem;height:.35rem;border-radius:50%;background:radial-gradient(circle at 30% 30%,#e6cf8e,#6d5326)}
+#ports{display:flex;gap:.35rem;padding:.3rem;flex:none}
+.port{width:4.3rem;display:flex;flex-direction:column;gap:.15rem;cursor:pointer;position:relative}
+.port canvas{width:4.3rem;height:5rem;border:2px solid #555;border-radius:.15rem;background:#000}
+.port.sel canvas{border-color:#e9c766;box-shadow:0 0 8px #e9c766}
+.port .hp{height:.42rem;background:#300;border:1px solid #000}
+.port .hp div{height:100%;background:linear-gradient(#7fd06a,#3f8a2e)}
+.port .nm{font-size:.62rem;color:#e7d6ae;text-align:center;white-space:nowrap;overflow:hidden}
+.port .k{position:absolute;left:.2rem;top:.15rem;font:bold .7rem monospace;color:#f2dc9b;text-shadow:0 0 3px #000}
+.port .st{position:absolute;right:.2rem;top:.1rem;font-size:.75rem}
+#acts{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(3.4rem,1fr));grid-auto-rows:3.6rem;gap:.3rem;padding:.35rem;overflow:auto;align-content:start}
+.act{background:linear-gradient(#4f4f47,#2c2c27);border:1px solid #0b0b09;box-shadow:inset 0 1px 0 #7a7a6c;color:#efe2c0;border-radius:.2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.6rem;position:relative;padding:.1rem;line-height:1.1;text-align:center}
+.act .i{font-size:1.25rem;line-height:1.2}
+.act .kk{position:absolute;left:.15rem;top:.05rem;font:bold .58rem monospace;color:#e9c766}
+.act .n{position:absolute;right:.2rem;top:.05rem;font:bold .66rem monospace;color:#fff}
+.act.on{background:linear-gradient(#9b3a22,#5e1c10);box-shadow:0 0 8px #e95}
+.act[disabled]{opacity:.38}
+#info{width:15.5rem;flex:none;padding:.35rem .5rem;font-size:.74rem;color:#e7d9b5;overflow:auto;display:flex;flex-direction:column;gap:.25rem}
+#info .goal{display:flex;gap:.3rem;align-items:flex-start}
+#info .goal.done{color:#8fd07a;text-decoration:line-through;text-decoration-color:#8fd07a88}
+#info .goal.opt{opacity:.75;font-style:italic}
+#alarmBox{display:flex;justify-content:space-between;font-family:monospace;font-size:.75rem;padding:.15rem .3rem;background:#101010;border:1px solid #444}
+#alarmBox.on{background:#5a0c08;color:#fff;animation:blink .6s infinite alternate}
+@keyframes blink{to{background:#a1160d}}
+.prog{height:.45rem;background:#111;border:1px solid #555}
+.prog div{height:100%;background:linear-gradient(90deg,#9b2a1c,#e0a040)}
+#miniWrap{flex:none;padding:.25rem;display:flex;align-items:center}
+#mini{width:12rem;height:6rem;cursor:crosshair;touch-action:none}
+#toasts{position:fixed;top:calc(var(--topH) + env(safe-area-inset-top) + .5rem);left:50%;transform:translateX(-50%);z-index:12;display:flex;flex-direction:column;align-items:center;gap:.25rem;pointer-events:none;width:min(36rem,94vw)}
+.toast{background:rgba(25,18,10,.86);border:1px solid var(--brass2);color:#f1e2bd;padding:.35rem .8rem;font-size:.85rem;border-radius:.2rem;transition:opacity .5s;text-align:center}
+.toast.bad{border-color:#c33;color:#ffd2c8}
+.toast.good{border-color:#6a3;color:#d8ffc8}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--hudH) + env(safe-area-inset-bottom) + .8rem);z-index:11;width:min(34rem,94vw);background:rgba(234,223,196,.96);color:var(--ink);border:2px solid #6b5536;box-shadow:0 0 0 3px #2b2118,0 6px 20px #000a;padding:.6rem .9rem;font-size:.9rem;display:none;line-height:1.45}
+#hint b{color:var(--red)}
+#hint .x{float:right;margin-left:.6rem}
+#modeTip{position:fixed;z-index:11;left:50%;transform:translateX(-50%);top:calc(var(--topH) + env(safe-area-inset-top) + .4rem);background:#7a2216ee;color:#fff;padding:.3rem .8rem;font-size:.82rem;border-radius:.2rem;display:none}
+#rotTip{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);display:none;background:rgba(20,14,8,.94);color:#f1e2bd;border:2px solid var(--brass);padding:1rem 1.2rem;text-align:center;width:min(20rem,86vw);font-size:.92rem}
+#rotTip .ph{font-size:2.6rem;display:block;animation:rot 2s infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+/* prolog */
+#s-prolog{background:transparent;align-items:flex-end;justify-content:center;padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+.pro{width:min(46rem,94vw);background:rgba(15,11,7,.82);border:1px solid #6b5536;padding:1.1rem 1.4rem;color:#efe1bf;box-shadow:0 0 40px #000}
+.pro .when{font-family:'Courier New',monospace;color:#e0a040;letter-spacing:.2em;font-size:.85rem;margin-bottom:.4rem}
+.pro .txt{font-size:1.05rem;line-height:1.6;min-height:6.5rem;white-space:pre-wrap}
+.pro .row{justify-content:space-between;margin-top:.8rem}
+.dots{display:flex;gap:.35rem}
+.dots i{width:.5rem;height:.5rem;border-radius:50%;background:#5a4630}
+.dots i.on{background:#e0a040}
+/* end */
+.endbig{font-family:'Courier New',monospace;font-size:1.8rem;letter-spacing:.12em;text-align:center;margin:.3rem 0 .8rem}
+.stats{display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem;max-width:22rem;margin:0 auto;font-size:.95rem}
+.slot{display:flex;justify-content:space-between;align-items:center;gap:.5rem;border:1px solid #7a5f3a;padding:.55rem .7rem;margin:.4rem 0;background:rgba(255,250,235,.45);flex-wrap:wrap}
+.slot .d{font-size:.8rem;opacity:.8}
+/* responsive HUD */
+@media (max-width:900px){#info{width:12rem}#mini{width:9rem;height:4.5rem}}
+@media (max-width:760px),(max-height:520px){
+ :root{--hudH:7.4rem;--topH:2.4rem}
+ #hud{flex-wrap:nowrap;gap:.3rem}
+ .port{width:3.2rem}.port canvas{width:3.2rem;height:3.7rem}.port .nm{display:none}
+ #acts{grid-template-columns:repeat(auto-fill,minmax(2.9rem,1fr));grid-auto-rows:3rem}
+ .act .t{display:none}.act .i{font-size:1.35rem}
+ #info{display:none}#info.pop{display:flex;position:fixed;right:.4rem;bottom:calc(var(--hudH) + env(safe-area-inset-bottom) + .4rem);width:16rem;max-height:50vh;z-index:12}
+ #mini{width:7rem;height:3.5rem}
+ .tb .t{display:none}
+ .brief{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+ :root{--hudH:7.2rem}
+ #hud{flex-wrap:wrap;align-content:flex-start;gap:.25rem}
+ #ports{flex-direction:row;width:100%;padding:.15rem;gap:.3rem}
+ .port{flex:1;flex-direction:row;align-items:center;gap:.25rem;width:auto}
+ .port canvas{width:2rem;height:2.3rem}.port .hp{flex:1}.port .k{font-size:.6rem}
+ #acts{width:100%;flex:none;height:3.6rem;grid-template-columns:repeat(auto-fill,minmax(2.7rem,1fr));grid-auto-rows:2.9rem;padding:.25rem}
+ #miniWrap{display:none}
+}
+@media (pointer:coarse){.act{min-height:2.9rem}}
+.only-touch{display:none}
+body.touch .only-touch{display:inline-flex}
+body.touch .only-mouse{display:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="menuBg"></canvas>
+
+<div id="topbar">
+ <button class="tb" id="tbMenu" title="Menu (Esc)">☰<span class="t"> Menu</span></button>
+ <div class="ttl" id="tbTitle">—</div>
+ <span class="tb" id="tbTime" style="pointer-events:none">00:00</span>
+ <button class="tb" id="tbCones" title="Lornetka: pokaż stożki wzroku (V)">🔭<span class="t"> Stożki</span></button>
+ <button class="tb" id="tbObj" title="Cele misji">📜<span class="t"> Cele</span></button>
+ <button class="tb only-mouse" id="tbSave" title="Szybki zapis (F5)">💾<span class="t"> F5</span></button>
+ <button class="tb only-mouse" id="tbLoad" title="Szybkie wczytanie (F9)">📂<span class="t"> F9</span></button>
+ <button class="tb" id="tbPause" title="Pauza (P)">⏸</button>
+ <button class="tb" id="tbFull" title="Pełny ekran">⛶</button>
+</div>
+<div id="toasts"></div>
+<div id="modeTip"></div>
+<div id="hint"><button class="btn ghost x" id="hintX" style="min-height:1.8rem;padding:.1rem .5rem">✕</button><div id="hintTxt"></div></div>
+<div id="rotTip"><span class="ph">📱</span>Obróć urządzenie poziomo, aby lepiej widzieć pole walki.<div class="row" style="justify-content:center;margin-top:.7rem"><button class="btn" id="rotOk">Graj pionowo</button></div></div>
+
+<div id="hud">
+ <div id="ports" class="box"></div>
+ <div id="acts" class="box"></div>
+ <div id="info" class="box">
+  <div id="alarmBox"><span id="alarmTxt">🔔 Cisza</span><span id="alarmCnt">alarmy: 0</span></div>
+  <div id="goals"></div>
+  <div style="margin-top:auto">Kampania: <b id="progTxt">0/10</b><div class="prog"><div id="progBar" style="width:0"></div></div></div>
+ </div>
+ <div id="miniWrap" class="box"><canvas id="mini" width="240" height="120"></canvas></div>
+</div>
+
+<!-- ===== EKRANY ===== -->
+<div class="screen on" id="s-title">
+ <div class="titlebox">
+  <div class="logo"><div class="a">CIENIE<br>KARPAT</div><div class="b">GORLICE 1915</div></div>
+  <button class="mbtn" id="mContinue" style="display:none">Kontynuuj kampanię<small id="mContinueSub"></small></button>
+  <button class="mbtn" data-go="prolog">Prolog<small>Wprowadzenie i szkolenie Watahy</small></button>
+  <button class="mbtn" data-go="new">Nowa Kampania<small>Wybór misji 1–10 i poziomu trudności</small></button>
+  <button class="mbtn" data-go="load">Wczytaj / Zapisz Grę<small>3 sloty + szybki zapis F5 / F9</small></button>
+  <button class="mbtn" data-go="hist">Odprawa Taktyczna i Historia<small>10 misji, tło historyczne, sylwetki</small></button>
+  <button class="mbtn" data-go="dl">Pobierz Grę (Wersje Natywne)<small>Android · iOS · Windows · Linux</small></button>
+  <button class="mbtn" data-go="set">Ustawienia<small>Dźwięk, grafika, rozdzielczość, sterowanie</small></button>
+ </div>
+ <div class="foot">Fikcyjni bohaterowie na tle prawdziwych wydarzeń operacji gorlickiej 1915 r.<br>Wersja 1.0 · cała grafika i dźwięk generowane proceduralnie</div>
+</div>
+
+<div class="screen dim" id="s-new"><div class="panel">
+ <div class="stamp">ŚCIŚLE TAJNE</div>
+ <h2>Nowa Kampania – wybór operacji</h2>
+ <div class="row"><span>Poziom trudności:</span>
+  <div class="seg" id="diffSeg"><button data-d="0">Rekrut</button><button data-d="1">Weteran</button><button data-d="2">Komandos</button></div>
+  <label style="font-size:.85rem;margin-left:auto"><input type="checkbox" id="testAll"> Tryb testowy (odblokuj wszystkie misje)</label>
+ </div>
+ <div class="mlist" id="mlist"></div>
+ <div class="row end"><button class="btn ghost" data-back>Wróć</button><button class="btn red" id="toBrief">Odprawa ▸</button></div>
+</div></div>
+
+<div class="screen dim" id="s-brief"><div class="panel">
+ <div class="stamp">ROZKAZ</div>
+ <h2 id="bTitle">—</h2>
+ <div class="brief">
+  <div><div class="eq" id="bMeta"></div><div class="typed" id="bText"></div></div>
+  <div><canvas id="briefMap" width="400" height="200"></canvas>
+   <h3>Cele operacji</h3><ul class="goals" id="bGoals"></ul><div class="eq" id="bEq"></div></div>
+ </div>
+ <div class="row end"><button class="btn ghost" id="bBack">Wróć</button><button class="btn red" id="bGo">Do boju ▸</button></div>
+</div></div>
+
+<div class="screen dim" id="s-load"><div class="panel narrow">
+ <h2>Wczytaj / Zapisz Grę</h2>
+ <div id="slots"></div>
+ <p style="font-size:.8rem;opacity:.8" id="loadNote">Zapis jest możliwy w trakcie misji. Skróty w grze: <kbd>F5</kbd> szybki zapis, <kbd>F9</kbd> szybkie wczytanie.</p>
+ <div class="row end"><button class="btn ghost" data-back>Wróć</button></div>
+</div></div>
+
+<div class="screen dim" id="s-hist"><div class="panel">
+ <div class="stamp">ARCHIWUM</div>
+ <h2>Odprawa Taktyczna i Historia</h2>
+ <div class="tabs" id="histTabs"><button data-t="m" class="on">Misje (10)</button><button data-t="h">Tło historyczne</button><button data-t="o">Oddział „Wataha Karpacka”</button><button data-t="s">Sterowanie</button></div>
+ <div id="histBody"></div>
+ <div class="row end"><button class="btn ghost" data-back>Wróć</button></div>
+</div></div>
+
+<div class="screen dim" id="s-dl"><div class="panel">
+ <div class="stamp">ZAOPATRZENIE</div>
+ <h2>Pobierz Grę – wersje natywne</h2>
+ <p style="font-size:.88rem">Gotowe instalatory budują się automatycznie w repozytorium GitHub (GitHub Actions → Releases). Tutaj możesz też pobrać zestaw budowania dla każdej platformy albo grę jako jeden plik HTML, który działa bez internetu.</p>
+ <div class="dl" id="dlGrid"></div>
+ <div class="row end"><button class="btn" id="dlHtml">⬇ Gra offline (plik HTML)</button><button class="btn ghost" data-back>Wróć</button></div>
+</div></div>
+
+<div class="screen dim" id="s-set"><div class="panel narrow">
+ <h2>Ustawienia</h2>
+ <div class="set" id="setForm"></div>
+ <div class="row end"><button class="btn ghost" id="setReset">Domyślne</button><button class="btn" data-back>Gotowe</button></div>
+</div></div>
+
+<div class="screen dim" id="s-pause"><div class="panel narrow">
+ <h2>Pauza</h2>
+ <div style="display:flex;flex-direction:column;gap:.5rem">
+  <button class="btn" id="pResume">▶ Wznów grę</button>
+  <button class="btn" id="pSave">💾 Zapisz / Wczytaj grę</button>
+  <button class="btn" id="pBrief">📜 Odprawa misji</button>
+  <button class="btn" id="pSet">⚙ Ustawienia</button>
+  <button class="btn" id="pHelp">⌨ Sterowanie</button>
+  <button class="btn" id="pRestart">↺ Restart misji</button>
+  <button class="btn red" id="pQuit">✕ Wyjdź do menu głównego</button>
+ </div>
+</div></div>
+
+<div class="screen dim" id="s-end"><div class="panel narrow">
+ <div class="endbig" id="eTitle">—</div>
+ <p id="eText" style="text-align:center"></p>
+ <div class="stats" id="eStats"></div>
+ <div class="row end" id="eBtns"></div>
+</div></div>
+
+<div class="screen" id="s-prolog"><div class="pro">
+ <div class="when" id="proWhen"></div>
+ <div class="txt" id="proTxt"></div>
+ <div class="row"><div class="dots" id="proDots"></div><div class="row"><button class="btn ghost" style="color:#e9d8b0;border-color:#6b5536" id="proSkip">Pomiń</button><button class="btn red" id="proNext">Dalej ▸</button></div></div>
+</div></div>
+
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
