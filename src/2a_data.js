@@ -36,7 +36,7 @@ const ACTS = {
   talk: { l: 'Zagadanie', k: 'L', ic: '💬', tgt: 'enemy', tip: 'Wskaż wartownika w zasięgu wzroku – Wanda go zagada; będzie patrzył na nią 12 s.' },
   sniff: { l: 'Węszenie', k: 'I', ic: '👃', tgt: null, tip: '' },
   bark: { l: 'Szczekanie', k: 'O', ic: '🐕', tgt: null, tip: '' },
-  dogbite: { l: 'Atak psa', k: 'P', ic: '🐺', tgt: 'enemy', tip: 'Wskaż wroga – Wilk skoczy i powali go na 6 sekund. Związ go albo dobij, zanim wstanie.' },
+  dogbite: { l: 'Atak psa', k: 'D', ic: '🐺', tgt: 'enemy', tip: 'Wskaż wroga – Wilk skoczy i powali go na 6 sekund. Związ go albo dobij, zanim wstanie.' },
   fetch: { l: 'Aport', k: 'A', ic: '🎒', tgt: 'docs', tip: 'Wskaż dokumenty – Wilk po nie pobiegnie i przyniesie je do przewodnika.' }
 };
 const DIFFS = [

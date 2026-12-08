@@ -10,11 +10,12 @@ const Game = {
 /** Jednostka bohatera o indeksie HEROES (0..5) albo null, gdy nie bierze udziału w misji. */
 function heroUnit(i) { return Game.units.find(u => u.hero === i) || null; }
 
+function missionWeather() { return WEATHER[(Game.M && Game.M.weather) || 'clear'] || WEATHER.clear; }
 function vis(e) {
-  const tod = TOD[Game.M.tod], d = DIFFS[Game.diff], a = Game.alarm.on ? 1.2 : 1;
+  const tod = TOD[Game.M.tod], d = DIFFS[Game.diff], a = Game.alarm.on ? 1.2 : 1, w = e.t === 'sl' ? 1 : missionWeather().visMul;
   if (e.t === 'sl') return { near: 0, far: 11, fov: 22 * D2R };
-  if (e.t === 'mg') return { near: 4 * a, far: 9.5 * tod.vis * d.vis * a, fov: 80 * D2R };
-  return { near: 3.2 * a * (tod.vis < .7 ? .85 : 1), far: 8.2 * tod.vis * d.vis * a, fov: 72 * D2R };
+  if (e.t === 'mg') return { near: 4 * a, far: 9.5 * tod.vis * d.vis * a * w, fov: 80 * D2R };
+  return { near: 3.2 * a * (tod.vis < .7 ? .85 : 1), far: 8.2 * tod.vis * d.vis * a * w, fov: 72 * D2R };
 }
 
 function startMission(idx, diff, save) {
@@ -102,10 +103,11 @@ function nearestWalkable(x, y, taken) {
 }
 function noise(x, y, r, loud) {
   Game.fx.push({ k: 'ring', x, y, r, t: 0, life: .8, loud });
+  const effR = loud ? r : r * missionWeather().noiseMul;
   let heard = false;
   for (const e of Game.enemies) {
     if (e.dead || e.t === 'sl' || e.t === 'mg' && !loud) continue;
-    if (dist(e.x, e.y, x, y) > r) continue;
+    if (dist(e.x, e.y, x, y) > effR) continue;
     heard = true;
     if (loud) { setAlert(e, { x, y }); }
     else if (!['alert'].includes(e.state)) { e.state = 'invest'; e.target = { x, y }; e.stateT = 0; e.sus = Math.max(e.sus, .3); if (e.t !== 'mg') setPath(e, x, y); e.want = Math.atan2(y - e.y, x - e.x); }
@@ -287,7 +289,8 @@ function updUnit(u, dt) {
   if (u.busy > 0) { u.busy -= dt; if (u.busy <= 0) { u.busy = 0; if (u.after) { const f = u.after; u.after = null; f(); } } return; }
   if (u.task) { if (u.task.tgt && u.task.tgt.dead === false && ['carry'].includes(u.task.type)) { u.task = null; } else if (taskInRange(u, u.task)) { doTask(u); return; } else if (!u.path.length) { const [x, y] = tpos(u.task.tgt); setPath(u, x, y, u.task.type === 'cut'); if (!u.path.length) u.task = null; } else if (u.task.tgt.x !== undefined && u.task.tgt.dead !== undefined && !u.task.tgt.dead) { const tg = u.task.tgt, last = u.path[u.path.length - 1]; if (dist(last[0], last[1], tg.x, tg.y) > 1.5) setPath(u, tg.x, tg.y); } }
   const H = HEROES[u.hero];
-  const sp = u.carry ? (H.carrySpd || 1.25) : u.posture === 'crawl' ? .85 : u.run ? (H.animal ? 4.2 : 3.5) : (H.animal ? 2.7 : 2.0);
+  const base = u.carry ? (H.carrySpd || 1.25) : u.posture === 'crawl' ? .85 : u.run ? (H.animal ? 4.2 : 3.5) : (H.animal ? 2.7 : 2.0);
+  const sp = base * tileSpeed(m, u.x | 0, u.y | 0);
   const wasMoving = moveAlong(u, sp, dt);
   if (!u.path.length) u.run = false;
   if (wasMoving) {
@@ -296,7 +299,7 @@ function updUnit(u, dt) {
   }
   const tx = u.x | 0, ty = u.y | 0, k = ty * N + tx;
   u.onTower = m.O(tx, ty) === OT.TOWER;
-  u.hidden = u.posture === 'crawl' && m.O(tx, ty) === OT.BUSH;
+  u.hidden = u.posture === 'crawl' && tileHides(m, tx, ty);
   if (m.mines.has(k)) { m.mines.delete(k); explode(u.x, u.y, true); }
   if (u.carry) { u.carry.x = u.x - Math.cos(u.dir) * .3; u.carry.y = u.y - Math.sin(u.dir) * .3; }
   for (const o of Game.objs) if (o.kind === 'docs' && !o.collected && dist(u.x, u.y, o.x + .5, o.y + .5) < 1) { o.collected = true; Snd.sfx('goal'); toast(`${HEROES[u.hero].short}: mam ${o.label.toLowerCase()}!`, 'good'); checkGoals(true); }
